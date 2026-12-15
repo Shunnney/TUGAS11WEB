@@ -1,0 +1,10 @@
+POST http://localhost:3000/auth/login
+Content-Type: application/json
+
+{
+  "email": "putrinailasalsa@gmail.com",
+  "password": "yulianti67"
+}
+
+### 2. Akses endpoint privat TANPA token (bukti 401)
+GET http://localhost:3000/coupons
