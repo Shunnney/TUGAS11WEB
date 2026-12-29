@@ -3,24 +3,44 @@ import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AdventuresModule } from './adventures/adventures.module';
+import { AiModule } from './ai/ai.module';
 import { AuthModule } from './auth/auth.module';
+import { CalendarModule } from './calendar/calendar.module';
+import { CountdownsModule } from './countdowns/countdowns.module';
 import { CouponsModule } from './coupons/coupons.module';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { LettersModule } from './letters/letters.module';
+import { MemoriesModule } from './memories/memories.module';
+import { ProfileModule } from './profile/profile.module';
+import { UploadsModule } from './uploads/uploads.module';
+import { WishlistModule } from './wishlist/wishlist.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]), // global: 100 req/min per IP
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (c: ConfigService) => ({
         type: 'postgres' as const,
         url: c.getOrThrow<string>('DATABASE_URL'),
         autoLoadEntities: true,
-        synchronize: true, // fine for coursework; use migrations in production
+        synchronize: true,
       }),
     }),
     AuthModule,
     CouponsModule,
+    ProfileModule,
+    MemoriesModule,
+    WishlistModule,
+    AdventuresModule,
+    LettersModule,
+    CountdownsModule,
+    CalendarModule,
+    UploadsModule,
+    AiModule,
+    DashboardModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
