@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Repository } from 'typeorm';
 import { UPLOADS_DIR } from '../uploads/uploads.controller';
-import { AddPhotosDto, CreateMemoryDto, UpdateMemoryDto } from './dto';
+import { AddPhotosDto, CreateMemoryDto, UpdateMemoryDto, UpdatePhotoDto } from './dto';
 import { MemoryPhoto } from './memory-photo.entity';
 import { Memory } from './memory.entity';
 
@@ -35,6 +35,8 @@ export class MemoriesService {
       ...memory,
       imageUrl: coverUrl,
       tags: Array.isArray(memory.tags) ? memory.tags : [],
+      scrapbookElements: Array.isArray(memory.scrapbookElements) ? memory.scrapbookElements : [],
+      extraSpreads: typeof memory.extraSpreads === 'number' ? memory.extraSpreads : 0,
       photos: orderedPhotos,
       photoCount,
     };
@@ -125,6 +127,8 @@ export class MemoriesService {
         category: dto.category ?? 'daily',
         mood: dto.mood?.trim() ?? '',
         tags: this.cleanTags(dto.tags),
+        scrapbookElements: dto.scrapbookElements ?? [],
+        extraSpreads: dto.extraSpreads ?? 0,
         featured: Boolean(dto.featured),
       }),
     );
@@ -137,6 +141,8 @@ export class MemoriesService {
           url: p.url,
           filename: p.filename ?? (p.url.startsWith('/uploads/') ? path.basename(p.url) : ''),
           caption: p.caption?.trim() ?? '',
+          metaLabel: p.metaLabel?.trim() ?? '',
+          pageNumber: p.pageNumber ?? null,
           sortOrder: idx,
         }),
       );
@@ -149,6 +155,8 @@ export class MemoriesService {
           url: coverUrl,
           filename: coverUrl.startsWith('/uploads/') ? path.basename(coverUrl) : '',
           caption: '',
+          metaLabel: '',
+          pageNumber: null,
           sortOrder: 0,
         }),
       );
@@ -165,7 +173,6 @@ export class MemoriesService {
       item.tags = this.cleanTags(tags);
     }
     Object.assign(item, rest);
-    // Avoid re-cascading in-memory photos relation during album metadata save
     const { photos: _photos, ...albumColumns } = item;
     await this.repo.update({ id: item.id, userId }, albumColumns);
 
@@ -187,6 +194,8 @@ export class MemoriesService {
         url: p.url,
         filename: p.filename ?? (p.url.startsWith('/uploads/') ? path.basename(p.url) : ''),
         caption: p.caption?.trim() ?? '',
+        metaLabel: p.metaLabel?.trim() ?? '',
+        pageNumber: p.pageNumber ?? null,
         sortOrder: maxOrder + 1 + idx,
       }),
     );
@@ -196,6 +205,16 @@ export class MemoriesService {
       await this.repo.update({ id: item.id, userId }, { imageUrl: created[0].url });
     }
 
+    return this.serialize(await this.owned(userId, memoryId));
+  }
+
+  async updatePhoto(userId: string, memoryId: string, photoId: string, dto: UpdatePhotoDto) {
+    const item = await this.owned(userId, memoryId);
+    const target = await this.photosRepo.findOneBy({ id: photoId, memoryId: item.id, userId });
+    if (!target) throw new NotFoundException('Photo not found in this album');
+
+    Object.assign(target, dto);
+    await this.photosRepo.save(target);
     return this.serialize(await this.owned(userId, memoryId));
   }
 

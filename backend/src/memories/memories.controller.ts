@@ -13,7 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard, AuthedRequest } from '../auth/auth.guard';
-import { AddPhotosDto, CreateMemoryDto, UpdateMemoryDto } from './dto';
+import { AddPhotosDto, CreateMemoryDto, UpdateMemoryDto, UpdatePhotoDto } from './dto';
 import { MemoriesService } from './memories.service';
 
 @UseGuards(AuthGuard)
@@ -47,6 +47,16 @@ export class MemoriesController {
   @Post(':id/photos')
   addPhotos(@Req() req: AuthedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: AddPhotosDto) {
     return this.svc.addPhotos(req.user.sub, id, dto);
+  }
+
+  @Patch(':id/photos/:photoId')
+  updatePhoto(
+    @Req() req: AuthedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('photoId', ParseUUIDPipe) photoId: string,
+    @Body() dto: UpdatePhotoDto,
+  ) {
+    return this.svc.updatePhoto(req.user.sub, id, photoId, dto);
   }
 
   @Delete(':id/photos/:photoId')

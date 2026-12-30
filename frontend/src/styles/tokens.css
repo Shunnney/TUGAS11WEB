@@ -1,0 +1,75 @@
+/* ==========================================================================
+   BESTIE FOREVER — CENTRALIZED COLOR-BLOCK POP DESIGN TOKENS
+   Palette: "Merry Morning" Pop + Razor-Sharp WCAG AA (>= 4.5:1) Readability
+   ========================================================================== */
+:root {
+  /* Brand Pop Palette */
+  --sky: #48B8F0;
+  --sky-deep: #0D6FB8;
+  --green: #75DC82;
+  --green-deep: #1B7A3B;
+  --lemon: #FCF56A;
+  --lemon-deep: #8A6D00;
+  --orange-red: #FA4B00;
+  --orange-red-deep: #C93600;
+  --mango: #FFA538;
+  --mango-deep: #C45A00;
+  --pink: #FCC5DF;
+  --pink-deep: #B02E6E;
+  --chartreuse: #D3D14D;
+
+  /* Subtle Soft Tints (Strictly for clean reading accents, always paired with #1C1917 ink) */
+  --sky-soft: #E0F4FD;
+  --green-soft: #E3F9E6;
+  --lemon-soft: #FEFBD0;
+  --mango-soft: #FFEBD0;
+  --pink-soft: #FEEAF3;
+  --chartreuse-soft: #F5F4CE;
+
+  /* Crisp Neutral Paper Surfaces & High-Contrast Inks */
+  --canvas: #F6F1E4;
+  --paper: #FFFDF7;
+  --white: #FFFFFF;
+  --ink: #1C1917;
+  --ink-secondary: #4B433C;
+
+  /* Borders & Tactile Pop Shadows */
+  --border-hard: 2px solid #1C1917;
+  --border-compact: 1.5px solid #1C1917;
+  --shadow-pop: 3px 3px 0px #1C1917;
+  --shadow-pop-md: 4px 4px 0px #1C1917;
+  --shadow-pop-lg: 5px 5px 0px #1C1917;
+  --shadow-pop-press: 1px 1px 0px #1C1917;
+  --shadow-modal: 8px 8px 0px #1C1917;
+
+  /* Typography */
+  --font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-hand: 'Caveat', cursive;
+
+  /* Readable Minimum Type Scale */
+  --text-page: clamp(2.125rem, 3.1vw, 2.625rem);
+  /* 34px–42px */
+  --text-section: clamp(1.4375rem, 2vw, 1.75rem);
+  /* 23px–28px */
+  --text-card: clamp(1.0625rem, 1.3vw, 1.25rem);
+  /* 17px–20px */
+  --text-body: 1rem;
+  /* 16px */
+  --text-meta: 0.875rem;
+  /* 14px */
+  --text-btn: 0.96875rem;
+  /* 15.5px */
+
+  /* Radii */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  /* Layout */
+  --sidebar-width: 274px;
+  --sidebar-collapsed: 84px;
+  --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+}

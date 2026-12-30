@@ -9,6 +9,8 @@ export class MemoryPhoto {
   @Column({ type: 'text' }) url: string;
   @Column({ type: 'varchar', length: 160, default: '' }) filename: string;
   @Column({ type: 'varchar', length: 240, default: '' }) caption: string;
+  @Column({ type: 'varchar', length: 120, default: '' }) metaLabel: string;
+  @Column({ type: 'int', nullable: true }) pageNumber: number | null;
   @Column({ type: 'int', default: 0 }) sortOrder: number;
   @CreateDateColumn() createdAt: Date;
 

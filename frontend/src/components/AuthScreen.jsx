@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Flower2 } from 'lucide-react';
+import { motion } from 'motion/react';
+import { Sun } from 'lucide-react';
 import { api } from '../api';
-import { Button, Field, Input } from './ui';
+import { Button, Field, Input, SPRING_SNAPPY } from './ui';
 
 export default function AuthScreen({ onLogin }) {
   const [mode, setMode] = useState('login');
@@ -33,16 +34,33 @@ export default function AuthScreen({ onLogin }) {
 
   return (
     <div className="auth-page">
-      <div className="auth-card">
-        <div className="auth-brand">
-          <div className="brand-mark" aria-hidden="true">
-            <Flower2 size={26} strokeWidth={2} />
+      <motion.div
+        className="auth-card"
+        initial={{ opacity: 0, y: 18, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={SPRING_SNAPPY}
+      >
+        {/* Color-block top banner strip */}
+        <div className="auth-top-strip" aria-hidden="true">
+          <span style={{ background: 'var(--sky)' }} />
+          <span style={{ background: 'var(--green)' }} />
+          <span style={{ background: 'var(--lemon)' }} />
+          <span style={{ background: 'var(--mango)' }} />
+          <span style={{ background: 'var(--pink)' }} />
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', marginBottom: 24 }}>
+          <div className="brand-mark" style={{ width: 56, height: 56, borderRadius: 16, marginBottom: 14 }} aria-hidden="true">
+            <Sun size={28} strokeWidth={2.4} />
           </div>
-          <h1>Bestie Forever</h1>
-          <p>
+          <h1 style={{ fontSize: '2.25rem' }}>Bestie Forever</h1>
+          <p className="hand" style={{ margin: '4px 0 6px', fontSize: '1.45rem', color: 'var(--orange-red-deep)' }}>
+            our little universe
+          </p>
+          <p style={{ margin: 0, color: 'var(--ink-secondary)', fontWeight: 500 }}>
             {mode === 'login'
-              ? 'Sign in to our little universe of photos, plans, letters, and coupons.'
-              : 'Create your colorful shared space for two best friends.'}
+              ? 'Open your colorful scrapbook, planner, letters, and coupon book.'
+              : 'Create your shared pop scrapbook space for two best friends.'}
           </p>
         </div>
 
@@ -94,11 +112,11 @@ export default function AuthScreen({ onLogin }) {
           )}
 
           <Button type="submit" disabled={busy} style={{ width: '100%', marginTop: 4 }}>
-            {busy ? 'Opening...' : mode === 'login' ? 'Enter our universe' : 'Create our space'}
+            {busy ? 'Opening...' : mode === 'login' ? 'Enter Our Universe' : 'Create Our Space'}
           </Button>
         </form>
 
-        <div className="auth-switch">
+        <div style={{ marginTop: 20, textAlign: 'center', fontSize: '0.96rem', fontWeight: 600, color: 'var(--ink-secondary)' }}>
           {mode === 'login' ? (
             <>
               New here?{' '}
@@ -108,6 +126,7 @@ export default function AuthScreen({ onLogin }) {
                   setMode('register');
                   setError('');
                 }}
+                style={{ background: 'none', border: 0, color: 'var(--orange-red-deep)', fontWeight: 800, cursor: 'pointer', textDecoration: 'underline' }}
               >
                 Create an account
               </button>
@@ -121,13 +140,14 @@ export default function AuthScreen({ onLogin }) {
                   setMode('login');
                   setError('');
                 }}
+                style={{ background: 'none', border: 0, color: 'var(--orange-red-deep)', fontWeight: 800, cursor: 'pointer', textDecoration: 'underline' }}
               >
                 Sign in
               </button>
             </>
           )}
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

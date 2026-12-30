@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Calendar,
   CalendarDays,
@@ -18,25 +19,26 @@ import {
   Button,
   Card,
   ConfirmDialog,
+  CountUp,
   EmptyState,
   Field,
   ImageUpload,
   Input,
   Modal,
   PageHeader,
+  ScrollReveal,
   Select,
   Skeleton,
+  SPRING_SNAPPY,
   Textarea,
 } from '../components/ui';
 import { daysUntil, formatLongDate, todayIso } from '../utils/dates';
 
 const EVENT_COLORS = {
-  reunion: '#9C426B',
-  call: '#8F79C6',
-  birthday: '#FFB58E',
-  hangout: '#E88EAD',
-  adventure: '#51A382',
-  reminder: '#E3AA29',
+  reunion: { dot: 'var(--orange-red)', badge: 'mango' },
+  call: { dot: 'var(--sky)', badge: 'sky' },
+  birthday: { dot: 'var(--pink)', badge: 'pink' },
+  reminder: { dot: 'var(--green)', badge: 'green' },
 };
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -48,6 +50,8 @@ const COUNTDOWN_CATEGORIES = [
   { value: 'anniversary', label: 'Friendship Anniversary' },
   { value: 'other', label: 'Special Event' },
 ];
+
+const COUNTDOWN_HEADERS = ['var(--sky)', 'var(--green)', 'var(--mango)', 'var(--pink)', 'var(--lemon)'];
 
 const EMPTY_EVENT = {
   title: '',
@@ -67,7 +71,7 @@ const EMPTY_COUNTDOWN = {
   isPrimary: false,
 };
 
-export default function CalendarCountdownPage({ call, token, notify, initialTab = 'calendar' }) {
+export default function CalendarCountdownPage({ call, token, notify, celebrate, initialTab = 'calendar' }) {
   const [tab, setTab] = useState(initialTab);
   const today = todayIso();
 
@@ -85,7 +89,7 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
   const [countdowns, setCountdowns] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Calendar event modal state
+  // Event modal
   const [evFormOpen, setEvFormOpen] = useState(false);
   const [editingEv, setEditingEv] = useState(null);
   const [evForm, setEvForm] = useState(EMPTY_EVENT);
@@ -93,7 +97,7 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
   const [deleteEvTarget, setDeleteEvTarget] = useState(null);
   const [deletingEv, setDeletingEv] = useState(false);
 
-  // Countdown modal state
+  // Countdown modal
   const [cdFormOpen, setCdFormOpen] = useState(false);
   const [editingCd, setEditingCd] = useState(null);
   const [cdForm, setCdForm] = useState(EMPTY_COUNTDOWN);
@@ -118,7 +122,6 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
     load();
   }, [load]);
 
-  // Combine calendar events + countdown dates onto the monthly calendar (no Adventures!)
   const allCalendarEntries = useMemo(() => {
     const list = events.map((e) => ({ ...e, source: 'calendar', date: e.eventDate }));
     for (const cd of countdowns) {
@@ -173,7 +176,6 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
   const selectedEntries = byDate.get(selectedDate) || [];
   const monthLabel = viewMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
-  // Event CRUD
   function openCreateEvent(dateOverride) {
     setEditingEv(null);
     setEvForm({ ...EMPTY_EVENT, eventDate: dateOverride || selectedDate || today });
@@ -199,12 +201,13 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
       if (editingEv) {
         const updated = await call(`/calendar/${editingEv.id}`, { method: 'PATCH', body: evForm });
         setEvents((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
-        notify('Event updated');
+        notify('Event updated!');
       } else {
         const created = await call('/calendar', { method: 'POST', body: evForm });
         setEvents((prev) => [...prev, created]);
         setSelectedDate(created.eventDate);
-        notify('Event added to our calendar');
+        celebrate?.();
+        notify('Event pinned to Calendar!');
       }
       setEvFormOpen(false);
     } catch {
@@ -229,7 +232,6 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
     }
   }
 
-  // Countdown CRUD
   function openCreateCountdown() {
     setEditingCd(null);
     setCdForm({ ...EMPTY_COUNTDOWN, isPrimary: countdowns.length === 0 });
@@ -256,10 +258,11 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
     try {
       if (editingCd) {
         await call(`/countdowns/${editingCd.id}`, { method: 'PATCH', body: cdForm });
-        notify('Countdown updated');
+        notify('Countdown updated!');
       } else {
         await call('/countdowns', { method: 'POST', body: cdForm });
-        notify('Countdown created');
+        celebrate?.();
+        notify('Countdown started!');
       }
       setCdFormOpen(false);
       await load();
@@ -273,7 +276,7 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
   async function pinPrimary(cd) {
     try {
       await call(`/countdowns/${cd.id}`, { method: 'PATCH', body: { isPrimary: true } });
-      notify(`"${cd.title}" pinned to Homepage`);
+      notify(`"${cd.title}" pinned to Home Dashboard!`);
       await load();
     } catch {
       // handled
@@ -299,8 +302,8 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
     <div>
       <PageHeader
         eyebrow="Shared Dates & Milestones"
-        title="Our Calendar & Countdown"
-        subtitle="Keep every hangout, birthday, trip date, and big meetup countdown organized together in one place."
+        title="Calendar & Countdown"
+        subtitle="Switch smoothly between our monthly calendar and live flip countdowns for every big day ahead."
         actions={
           tab === 'calendar' ? (
             <Button onClick={() => openCreateEvent()}>
@@ -314,302 +317,354 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
         }
       />
 
-      {/* Combined Two-Tab Switcher */}
-      <div className="tab-switcher" role="tablist" aria-label="Calendar and Countdown tabs">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'calendar'}
-          className={`tab-switch-btn${tab === 'calendar' ? ' active' : ''}`}
-          onClick={() => setTab('calendar')}
-        >
-          <CalendarDays size={18} /> Calendar ({events.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'countdown'}
-          className={`tab-switch-btn${tab === 'countdown' ? ' active' : ''}`}
-          onClick={() => setTab('countdown')}
-        >
-          <Hourglass size={18} /> Countdown ({countdowns.length})
-        </button>
+      {/* Animated Sliding Tab Switcher */}
+      <div className="tab-switcher" role="tablist" aria-label="Calendar and Countdown views">
+        {[
+          { id: 'calendar', label: `Calendar (${events.length})`, icon: CalendarDays },
+          { id: 'countdown', label: `Countdown (${countdowns.length})`, icon: Hourglass },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className="tab-switch-btn"
+              onClick={() => setTab(item.id)}
+            >
+              {active && (
+                <motion.span layoutId="cal-cd-tab" className="tab-switch-pill" transition={SPRING_SNAPPY} />
+              )}
+              <span className="tab-switch-label">
+                <Icon size={18} /> {item.label}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* TAB 1: CALENDAR */}
-      {tab === 'calendar' && (
-        <div className="calendar-layout">
-          <Card padded>
-            <div className="cal-header">
-              <h2 style={{ fontSize: '1.55rem' }}>{monthLabel}</h2>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <Button
-                  variant="soft"
-                  size="sm"
-                  onClick={() => {
-                    const d = new Date();
-                    setViewMonth(new Date(d.getFullYear(), d.getMonth(), 1));
-                    setSelectedDate(today);
-                  }}
-                >
-                  Today
-                </Button>
-                <Button
-                  variant="secondary"
-                  icon
-                  aria-label="Previous month"
-                  onClick={() => setViewMonth((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))}
-                >
-                  <ChevronLeft size={20} />
-                </Button>
-                <Button
-                  variant="secondary"
-                  icon
-                  aria-label="Next month"
-                  onClick={() => setViewMonth((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1))}
-                >
-                  <ChevronRight size={20} />
+      <AnimatePresence mode="wait">
+        {tab === 'calendar' ? (
+          <motion.div
+            key="tab-calendar"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+            className="calendar-layout"
+          >
+            <Card padded>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 18, flexWrap: 'wrap' }}>
+                <h2 style={{ fontSize: '1.6rem' }}>{monthLabel}</h2>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <Button
+                    variant="sky"
+                    size="sm"
+                    onClick={() => {
+                      const d = new Date();
+                      setViewMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+                      setSelectedDate(today);
+                    }}
+                  >
+                    Today
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    icon
+                    aria-label="Previous month"
+                    onClick={() => setViewMonth((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))}
+                  >
+                    <ChevronLeft size={20} />
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    icon
+                    aria-label="Next month"
+                    onClick={() => setViewMonth((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1))}
+                  >
+                    <ChevronRight size={20} />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="cal-weekdays">
+                {WEEKDAYS.map((w) => (
+                  <div key={w} className="cal-weekday">
+                    {w}
+                  </div>
+                ))}
+              </div>
+
+              {loading ? (
+                <Skeleton height={380} />
+              ) : (
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={`${viewMonth.getFullYear()}-${viewMonth.getMonth()}`}
+                    className="cal-days"
+                    initial={{ opacity: 0, x: 16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -16 }}
+                    transition={{ duration: 0.2, ease: [0.2, 0.9, 0.3, 1] }}
+                  >
+                    {cells.map((c) => {
+                      const dayEntries = byDate.get(c.iso) || [];
+                      const classes = [
+                        'cal-day',
+                        c.other ? 'other-month' : '',
+                        c.iso === today ? 'today' : '',
+                        c.iso === selectedDate ? 'selected' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ');
+                      return (
+                        <motion.button
+                          key={c.iso}
+                          type="button"
+                          className={classes}
+                          whileTap={{ scale: 0.93 }}
+                          onClick={() => setSelectedDate(c.iso)}
+                        >
+                          <span>{c.day}</span>
+                          <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'center' }} aria-hidden="true">
+                            {dayEntries.slice(0, 4).map((entry) => (
+                              <span
+                                key={entry.id}
+                                style={{
+                                  width: 9,
+                                  height: 9,
+                                  borderRadius: '50%',
+                                  border: '1.5px solid var(--ink)',
+                                  background: EVENT_COLORS[entry.category]?.dot || 'var(--mango)',
+                                }}
+                              />
+                            ))}
+                          </span>
+                        </motion.button>
+                      );
+                    })}
+                  </motion.div>
+                </AnimatePresence>
+              )}
+
+              <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 18, paddingTop: 14, borderTop: '2px solid var(--ink)' }}>
+                {Object.entries(EVENT_COLORS).map(([k, meta]) => (
+                  <Badge key={k} tone={meta.badge}>
+                    {k}
+                  </Badge>
+                ))}
+              </div>
+            </Card>
+
+            {/* Selected Day Card */}
+            <Card padded style={{ background: 'var(--lemon-soft)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 18 }}>
+                <div>
+                  <Badge tone="paper">Selected Date</Badge>
+                  <h2 style={{ fontSize: '1.45rem', marginTop: 8 }}>{formatLongDate(selectedDate)}</h2>
+                </div>
+                <Button variant="lemon" size="sm" onClick={() => openCreateEvent(selectedDate)}>
+                  <Plus size={16} /> Add
                 </Button>
               </div>
-            </div>
 
-            <div className="cal-weekdays">
-              {WEEKDAYS.map((w) => (
-                <div key={w} className="cal-weekday">
-                  {w}
-                </div>
-              ))}
-            </div>
-
-            {loading ? (
-              <Skeleton height={380} />
-            ) : (
-              <div className="cal-days">
-                {cells.map((c) => {
-                  const dayEntries = byDate.get(c.iso) || [];
-                  const classes = [
-                    'cal-day',
-                    c.other ? 'other-month' : '',
-                    c.iso === today ? 'today' : '',
-                    c.iso === selectedDate ? 'selected' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ');
-                  return (
-                    <button key={c.iso} type="button" className={classes} onClick={() => setSelectedDate(c.iso)}>
-                      <span>{c.day}</span>
-                      <span className="cal-dots" aria-hidden="true">
-                        {dayEntries.slice(0, 4).map((entry) => (
-                          <span
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={selectedDate}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.18 }}
+                >
+                  {selectedEntries.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '28px 12px' }}>
+                      <CalendarDays size={32} style={{ margin: '0 auto 10px' }} />
+                      <p style={{ margin: 0, fontWeight: 700, color: 'var(--ink-secondary)' }}>Nothing scheduled on this day yet.</p>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'grid', gap: 12 }}>
+                      {selectedEntries.map((entry, idx) => {
+                        const meta = EVENT_COLORS[entry.category] || EVENT_COLORS.reminder;
+                        return (
+                          <motion.div
                             key={entry.id}
-                            className="cal-dot"
+                            initial={{ opacity: 0, x: 10 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ delay: idx * 0.04, duration: 0.2 }}
                             style={{
-                              background:
-                                c.iso === selectedDate
-                                  ? '#ffffff'
-                                  : EVENT_COLORS[entry.category] || EVENT_COLORS.reminder,
+                              padding: '14px 16px',
+                              borderRadius: 12,
+                              border: '2px solid var(--ink)',
+                              boxShadow: '3px 3px 0px var(--ink)',
+                              background: 'var(--white)',
+                              borderLeft: `8px solid ${meta.dot}`,
                             }}
-                          />
-                        ))}
-                      </span>
-                    </button>
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                              <div>
+                                <div style={{ fontWeight: 800, fontSize: '1.05rem' }}>{entry.title}</div>
+                                <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
+                                  <Badge tone={meta.badge}>{entry.category}</Badge>
+                                  {entry.eventTime && (
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.88rem', fontWeight: 700 }}>
+                                      <Clock size={14} /> {entry.eventTime}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {entry.source === 'calendar' && (
+                                <div style={{ display: 'flex', gap: 6 }}>
+                                  <Button variant="secondary" icon onClick={() => openEditEvent(entry)} aria-label="Edit event">
+                                    <Edit3 size={15} />
+                                  </Button>
+                                  <Button variant="danger" icon onClick={() => setDeleteEvTarget(entry)} aria-label="Delete event">
+                                    <Trash2 size={15} />
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
+                            {entry.notes && (
+                              <p style={{ margin: '8px 0 0', fontSize: '0.94rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
+                                {entry.notes}
+                              </p>
+                            )}
+                          </motion.div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </Card>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="tab-countdown"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+          >
+            {loading ? (
+              <div className="countdown-grid">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <Card key={i} padded>
+                    <Skeleton height={150} style={{ marginBottom: 14 }} />
+                    <Skeleton height={24} width="65%" />
+                  </Card>
+                ))}
+              </div>
+            ) : countdowns.length === 0 ? (
+              <EmptyState
+                icon={Hourglass}
+                title="No countdowns running yet"
+                description="Create a countdown for your next meetup, birthday, trip, or friendiversary!"
+                action={<Button onClick={openCreateCountdown}>Create First Countdown</Button>}
+              />
+            ) : (
+              <div className="countdown-grid">
+                {countdowns.map((item, idx) => {
+                  const diff = daysUntil(item.targetDate);
+                  const label =
+                    diff === 0
+                      ? 'happening today!'
+                      : diff > 0
+                        ? diff === 1
+                          ? 'day left'
+                          : 'days left'
+                        : 'days ago';
+                  return (
+                    <ScrollReveal key={item.id} delay={Math.min(idx * 0.05, 0.2)}>
+                      <Card interactive style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '100%' }}>
+                        <div
+                          style={{
+                            height: 158,
+                            borderBottom: '2px solid var(--ink)',
+                            background: COUNTDOWN_HEADERS[idx % COUNTDOWN_HEADERS.length],
+                            display: 'grid',
+                            placeItems: 'center',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          {item.imageUrl ? (
+                            <img src={resolveMediaUrl(item.imageUrl)} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          ) : (
+                            <Hourglass size={34} strokeWidth={2.2} />
+                          )}
+                        </div>
+
+                        <div className="card-pad" style={{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              <Badge tone="sky">{item.category}</Badge>
+                              {item.isPrimary && (
+                                <Badge tone="orange-red">
+                                  <Star size={12} /> Home Pinned
+                                </Badge>
+                              )}
+                            </div>
+                            <div style={{ display: 'flex', gap: 6 }}>
+                              <Button variant="secondary" icon onClick={() => openEditCountdown(item)} aria-label="Edit countdown">
+                                <Edit3 size={15} />
+                              </Button>
+                              <Button variant="danger" icon onClick={() => setDeleteCdTarget(item)} aria-label="Delete countdown">
+                                <Trash2 size={15} />
+                              </Button>
+                            </div>
+                          </div>
+
+                          <h3 style={{ fontSize: '1.3rem' }}>{item.title}</h3>
+
+                          <div className="countdown-flip-box" style={{ background: 'var(--lemon-soft)', alignSelf: 'flex-start' }}>
+                            <span className="countdown-flip-num">
+                              {diff === null ? '—' : <CountUp value={Math.abs(diff)} />}
+                            </span>
+                            <span style={{ fontWeight: 800, fontSize: '0.96rem' }}>{label}</span>
+                          </div>
+
+                          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                            <span className="stamp-tag">
+                              <Calendar size={14} /> {formatLongDate(item.targetDate)}
+                            </span>
+                            {item.destination && (
+                              <span className="stamp-tag">
+                                <MapPin size={14} /> {item.destination}
+                              </span>
+                            )}
+                          </div>
+
+                          {item.description && (
+                            <p style={{ margin: 0, fontSize: '0.95rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
+                              {item.description}
+                            </p>
+                          )}
+
+                          {!item.isPrimary && (
+                            <div style={{ marginTop: 'auto', paddingTop: 10 }}>
+                              <Button variant="lemon" size="sm" onClick={() => pinPrimary(item)}>
+                                <Star size={14} /> Pin to Home
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      </Card>
+                    </ScrollReveal>
                   );
                 })}
               </div>
             )}
-
-            <div
-              style={{
-                display: 'flex',
-                gap: 16,
-                flexWrap: 'wrap',
-                marginTop: 18,
-                paddingTop: 14,
-                borderTop: '1.5px solid var(--border)',
-                fontSize: '0.88rem',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              {Object.entries(EVENT_COLORS).map(([k, color]) => (
-                <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textTransform: 'capitalize' }}>
-                  <span className="cal-dot" style={{ background: color, width: 9, height: 9 }} />
-                  {k}
-                </span>
-              ))}
-            </div>
-          </Card>
-
-          {/* Selected Date Details */}
-          <Card padded>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: 18 }}>
-              <div>
-                <div className="page-eyebrow" style={{ marginBottom: 4 }}>
-                  Selected Day
-                </div>
-                <h2 style={{ fontSize: '1.45rem' }}>{formatLongDate(selectedDate)}</h2>
-              </div>
-              <Button variant="soft" size="sm" onClick={() => openCreateEvent(selectedDate)}>
-                <Plus size={15} /> Add
-              </Button>
-            </div>
-
-            {selectedEntries.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '32px 12px', color: 'var(--text-secondary)' }}>
-                <CalendarDays size={30} style={{ margin: '0 auto 10px', color: 'var(--rose)' }} />
-                <p style={{ margin: 0, fontSize: '0.98rem' }}>Nothing planned on this day yet.</p>
-              </div>
-            ) : (
-              <div style={{ display: 'grid', gap: 12 }}>
-                {selectedEntries.map((entry) => (
-                  <div
-                    key={entry.id}
-                    style={{
-                      padding: '14px 16px',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1.5px solid var(--border)',
-                      background: 'var(--warm-white)',
-                      borderLeft: `5px solid ${EVENT_COLORS[entry.category] || EVENT_COLORS.reminder}`,
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-                      <div>
-                        <div style={{ fontWeight: 700, fontSize: '1.04rem' }}>{entry.title}</div>
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
-                          <Badge tone={entry.source === 'countdown' ? 'rose' : 'lavender'}>{entry.category}</Badge>
-                          {entry.eventTime && (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-                              <Clock size={14} /> {entry.eventTime}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {entry.source === 'calendar' && (
-                        <div style={{ display: 'flex', gap: 4 }}>
-                          <Button variant="ghost" icon onClick={() => openEditEvent(entry)} aria-label="Edit event">
-                            <Edit3 size={16} />
-                          </Button>
-                          <Button variant="ghost" icon onClick={() => setDeleteEvTarget(entry)} aria-label="Delete event">
-                            <Trash2 size={16} />
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                    {entry.notes && (
-                      <p style={{ margin: '8px 0 0', fontSize: '0.92rem', color: 'var(--text-secondary)' }}>{entry.notes}</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-        </div>
-      )}
-
-      {/* TAB 2: COUNTDOWN */}
-      {tab === 'countdown' && (
-        <div>
-          {loading ? (
-            <div className="countdown-grid">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <Card key={i} padded>
-                  <Skeleton height={140} style={{ marginBottom: 14 }} />
-                  <Skeleton height={24} width="65%" />
-                </Card>
-              ))}
-            </div>
-          ) : countdowns.length === 0 ? (
-            <EmptyState
-              icon={Hourglass}
-              title="No countdowns yet"
-              description="Add your next meetup, birthday, trip, or friendship anniversary to watch the days get closer."
-              action={<Button onClick={openCreateCountdown}>Create First Countdown</Button>}
-            />
-          ) : (
-            <div className="countdown-grid">
-              {countdowns.map((item) => {
-                const diff = daysUntil(item.targetDate);
-                const label =
-                  diff === 0
-                    ? 'happening today!'
-                    : diff > 0
-                      ? diff === 1
-                        ? 'day remaining'
-                        : 'days remaining'
-                      : 'days ago';
-                return (
-                  <Card key={item.id} interactive className="countdown-card">
-                    <div className="countdown-banner">
-                      {item.imageUrl ? (
-                        <img src={resolveMediaUrl(item.imageUrl)} alt={item.title} />
-                      ) : (
-                        <Hourglass size={32} strokeWidth={1.6} />
-                      )}
-                    </div>
-
-                    <div className="card-pad" style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <Badge tone="lavender">{item.category}</Badge>
-                          {item.isPrimary && (
-                            <Badge tone="berry">
-                              <Star size={12} /> Homepage Meetup
-                            </Badge>
-                          )}
-                        </div>
-                        <div style={{ display: 'flex', gap: 4 }}>
-                          <Button variant="ghost" icon onClick={() => openEditCountdown(item)} aria-label="Edit countdown">
-                            <Edit3 size={16} />
-                          </Button>
-                          <Button variant="ghost" icon onClick={() => setDeleteCdTarget(item)} aria-label="Delete countdown">
-                            <Trash2 size={16} />
-                          </Button>
-                        </div>
-                      </div>
-
-                      <h3 style={{ fontSize: '1.3rem' }}>{item.title}</h3>
-
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-                        <span className="countdown-number">{diff === null ? '—' : Math.abs(diff)}</span>
-                        <span style={{ color: 'var(--text-secondary)', fontSize: '0.98rem', fontWeight: 600 }}>{label}</span>
-                      </div>
-
-                      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                          <Calendar size={15} /> {formatLongDate(item.targetDate)}
-                        </span>
-                        {item.destination && (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                            <MapPin size={15} /> {item.destination}
-                          </span>
-                        )}
-                      </div>
-
-                      {item.description && (
-                        <p style={{ margin: 0, fontSize: '0.94rem', color: 'var(--text-secondary)' }}>{item.description}</p>
-                      )}
-
-                      {!item.isPrimary && (
-                        <div style={{ marginTop: 'auto', paddingTop: 10 }}>
-                          <Button variant="soft" size="sm" onClick={() => pinPrimary(item)}>
-                            <Star size={14} /> Pin to Homepage
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Calendar Event Modal */}
       <Modal
         open={evFormOpen}
         onClose={() => setEvFormOpen(false)}
-        title={editingEv ? 'Edit calendar event' : 'Add calendar event'}
+        title={editingEv ? 'Edit Calendar Event' : 'Add Calendar Event'}
         subtitle="Schedule a hangout, birthday, trip date, or catch-up call."
       >
         <form className="form-grid" onSubmit={handleSaveEvent}>
@@ -623,50 +678,25 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
               required
             />
           </Field>
-
           <div className="form-row-2">
             <Field label="Date" htmlFor="cal-date">
-              <Input
-                id="cal-date"
-                type="date"
-                value={evForm.eventDate}
-                onChange={(e) => setEvForm((f) => ({ ...f, eventDate: e.target.value }))}
-                required
-              />
+              <Input id="cal-date" type="date" value={evForm.eventDate} onChange={(e) => setEvForm((f) => ({ ...f, eventDate: e.target.value }))} required />
             </Field>
             <Field label="Time (optional)" htmlFor="cal-time">
-              <Input
-                id="cal-time"
-                type="time"
-                value={evForm.eventTime}
-                onChange={(e) => setEvForm((f) => ({ ...f, eventTime: e.target.value }))}
-              />
+              <Input id="cal-time" type="time" value={evForm.eventTime} onChange={(e) => setEvForm((f) => ({ ...f, eventTime: e.target.value }))} />
             </Field>
           </div>
-
           <Field label="Category" htmlFor="cal-cat">
-            <Select
-              id="cal-cat"
-              value={evForm.category}
-              onChange={(e) => setEvForm((f) => ({ ...f, category: e.target.value }))}
-            >
+            <Select id="cal-cat" value={evForm.category} onChange={(e) => setEvForm((f) => ({ ...f, category: e.target.value }))}>
               <option value="call">Video Call / Hangout</option>
               <option value="reunion">Reunion / Meetup</option>
               <option value="birthday">Birthday</option>
               <option value="reminder">Special Occasion / Reminder</option>
             </Select>
           </Field>
-
           <Field label="Notes (optional)" htmlFor="cal-notes">
-            <Textarea
-              id="cal-notes"
-              value={evForm.notes}
-              onChange={(e) => setEvForm((f) => ({ ...f, notes: e.target.value }))}
-              placeholder="Cafe address, movie pick, or time zone reminder..."
-              maxLength={600}
-            />
+            <Textarea id="cal-notes" value={evForm.notes} onChange={(e) => setEvForm((f) => ({ ...f, notes: e.target.value }))} maxLength={600} />
           </Field>
-
           <div className="modal-footer" style={{ paddingBottom: 0 }}>
             <Button variant="secondary" onClick={() => setEvFormOpen(false)}>
               Cancel
@@ -682,7 +712,7 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
       <Modal
         open={cdFormOpen}
         onClose={() => setCdFormOpen(false)}
-        title={editingCd ? 'Edit countdown' : 'New countdown'}
+        title={editingCd ? 'Edit Countdown' : 'New Countdown'}
         subtitle="Track a meetup, birthday, trip, or friendship anniversary."
       >
         <form className="form-grid" onSubmit={handleSaveCountdown}>
@@ -693,7 +723,6 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
             token={token}
             onError={(msg) => notify(msg, 'error')}
           />
-
           <Field label="Countdown title" htmlFor="cd-title">
             <Input
               id="cd-title"
@@ -704,23 +733,12 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
               required
             />
           </Field>
-
           <div className="form-row-2">
             <Field label="Target date" htmlFor="cd-date">
-              <Input
-                id="cd-date"
-                type="date"
-                value={cdForm.targetDate}
-                onChange={(e) => setCdForm((f) => ({ ...f, targetDate: e.target.value }))}
-                required
-              />
+              <Input id="cd-date" type="date" value={cdForm.targetDate} onChange={(e) => setCdForm((f) => ({ ...f, targetDate: e.target.value }))} required />
             </Field>
             <Field label="Category" htmlFor="cd-cat">
-              <Select
-                id="cd-cat"
-                value={cdForm.category}
-                onChange={(e) => setCdForm((f) => ({ ...f, category: e.target.value }))}
-              >
+              <Select id="cd-cat" value={cdForm.category} onChange={(e) => setCdForm((f) => ({ ...f, category: e.target.value }))}>
                 {COUNTDOWN_CATEGORIES.map((c) => (
                   <option key={c.value} value={c.value}>
                     {c.label}
@@ -729,36 +747,21 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
               </Select>
             </Field>
           </div>
-
           <Field label="Destination (optional)" htmlFor="cd-dest">
-            <Input
-              id="cd-dest"
-              value={cdForm.destination}
-              onChange={(e) => setCdForm((f) => ({ ...f, destination: e.target.value }))}
-              placeholder="e.g. Bandung / Melbourne"
-              maxLength={120}
-            />
+            <Input id="cd-dest" value={cdForm.destination} onChange={(e) => setCdForm((f) => ({ ...f, destination: e.target.value }))} maxLength={120} />
           </Field>
-
           <Field label="Short note (optional)" htmlFor="cd-desc">
-            <Textarea
-              id="cd-desc"
-              value={cdForm.description}
-              onChange={(e) => setCdForm((f) => ({ ...f, description: e.target.value }))}
-              placeholder="What you are most excited for..."
-              maxLength={500}
-            />
+            <Textarea id="cd-desc" value={cdForm.description} onChange={(e) => setCdForm((f) => ({ ...f, description: e.target.value }))} maxLength={500} />
           </Field>
-
-          <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '0.96rem', cursor: 'pointer', fontWeight: 500 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '0.98rem', cursor: 'pointer', fontWeight: 700 }}>
             <input
               type="checkbox"
               checked={cdForm.isPrimary}
               onChange={(e) => setCdForm((f) => ({ ...f, isPrimary: e.target.checked }))}
+              style={{ width: 18, height: 18 }}
             />
-            Pin as the Next Meetup Countdown on the Home Dashboard
+            Pin as Next Meetup Countdown on Home
           </label>
-
           <div className="modal-footer" style={{ paddingBottom: 0 }}>
             <Button variant="secondary" onClick={() => setCdFormOpen(false)}>
               Cancel
@@ -775,7 +778,7 @@ export default function CalendarCountdownPage({ call, token, notify, initialTab 
         onClose={() => setDeleteEvTarget(null)}
         onConfirm={handleDeleteEvent}
         busy={deletingEv}
-        title="Delete this calendar event?"
+        title="Delete this event?"
         description={`"${deleteEvTarget?.title}" will be removed from your calendar.`}
       />
 

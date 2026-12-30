@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Edit3, Heart, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { motion } from 'motion/react';
+import { Edit3, Heart, Plus, Trash2 } from 'lucide-react';
 import { resolveMediaUrl } from '../api';
 import {
   Badge,
@@ -13,35 +14,35 @@ import {
   Input,
   Modal,
   PageHeader,
+  ScrollReveal,
   Select,
   Skeleton,
   Textarea,
 } from '../components/ui';
 
-// Maps new vibrant UI labels cleanly to preserved backend categories
 const CATEGORIES = [
-  { value: 'all', label: 'All Dreams' },
-  { value: 'places', label: 'Travel' },
-  { value: 'food', label: 'Cafes & Restaurants' },
-  { value: 'shopping', label: 'Shopping' },
-  { value: 'movies', label: 'Movies' },
-  { value: 'activities', label: 'Activities' },
-  { value: 'dreams', label: 'Dreams' },
+  { value: 'all', label: 'All Dreams', color: 'var(--lemon)' },
+  { value: 'places', label: 'Travel', color: 'var(--sky)' },
+  { value: 'food', label: 'Cafes & Restaurants', color: 'var(--mango)' },
+  { value: 'shopping', label: 'Shopping', color: 'var(--pink)' },
+  { value: 'movies', label: 'Movies', color: 'var(--chartreuse)' },
+  { value: 'activities', label: 'Activities', color: 'var(--green)' },
+  { value: 'dreams', label: 'Dreams', color: 'var(--lemon)' },
 ];
 
-const CATEGORY_TONES = {
-  places: 'mint',
-  food: 'peach',
-  shopping: 'rose',
-  movies: 'lavender',
-  activities: 'butter',
-  dreams: 'berry',
+const CAT_BADGE_TONE = {
+  places: 'sky',
+  food: 'mango',
+  shopping: 'pink',
+  movies: 'chartreuse',
+  activities: 'green',
+  dreams: 'lemon',
 };
 
 const PRIORITY_META = {
-  high: { label: 'High Priority', tone: 'rose' },
-  medium: { label: 'Medium', tone: 'lavender' },
-  low: { label: 'Someday', tone: 'neutral' },
+  high: { label: 'High Priority', tone: 'orange-red' },
+  medium: { label: 'Medium', tone: 'sky' },
+  low: { label: 'Someday', tone: 'paper' },
 };
 
 const EMPTY_FORM = {
@@ -53,7 +54,7 @@ const EMPTY_FORM = {
   priority: 'medium',
 };
 
-export default function WishlistPage({ call, token, notify }) {
+export default function WishlistPage({ call, token, notify, celebrate }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState('all');
@@ -111,10 +112,11 @@ export default function WishlistPage({ call, token, notify }) {
       if (editing) {
         const updated = await call(`/wishlist/${editing.id}`, { method: 'PATCH', body: form });
         setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
-        notify('Dream updated');
+        notify('Dream updated!');
       } else {
         const created = await call('/wishlist', { method: 'POST', body: form });
         setItems((prev) => [created, ...prev]);
+        celebrate?.();
         notify('Added to Our Dream List!');
       }
       setFormOpen(false);
@@ -129,7 +131,12 @@ export default function WishlistPage({ call, token, notify }) {
     try {
       const updated = await call(`/wishlist/${item.id}/toggle`, { method: 'PATCH' });
       setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
-      notify(updated.completed ? 'Dream checked off! ✨' : 'Moved back to upcoming');
+      if (updated.completed) {
+        celebrate?.();
+        notify('Woohoo! Dream checked off!');
+      } else {
+        notify('Moved back to upcoming');
+      }
     } catch {
       // handled
     }
@@ -157,7 +164,7 @@ export default function WishlistPage({ call, token, notify }) {
       <PageHeader
         eyebrow="Bucket List Together"
         title="Our Dream List"
-        subtitle="Places to explore, aesthetic cafes to taste-test, matching finds, movies to stream, and big dreams."
+        subtitle="Collect cute cafes, trips, matching finds, movies, and activities—then pop them off one by one!"
         actions={
           <Button onClick={openCreate}>
             <Plus size={18} /> Add a Dream
@@ -165,31 +172,45 @@ export default function WishlistPage({ call, token, notify }) {
         }
       />
 
-      {/* Colorful Progress Card */}
-      <Card className="progress-card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '1rem', fontWeight: 600 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <Sparkles size={18} style={{ color: 'var(--berry)' }} /> Dreams checked off together
-          </span>
+      {/* Bold Color-Block Progress Bar */}
+      <Card padded style={{ background: 'var(--lemon)', marginBottom: 22, padding: '18px 22px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 800, marginBottom: 10, fontSize: '1.04rem' }}>
+          <span>Dreams completed together</span>
           <span>
-            <strong style={{ color: 'var(--berry)', fontSize: '1.12rem' }}>{completedCount}</strong> of {items.length}{' '}
-            ({pct}%)
+            {completedCount} / {items.length} ({pct}%)
           </span>
         </div>
-        <div className="progress-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-          <div className="progress-fill" style={{ width: `${pct}%` }} />
+        <div
+          style={{
+            height: 16,
+            borderRadius: 999,
+            background: 'var(--white)',
+            border: '2px solid var(--ink)',
+            overflow: 'hidden',
+          }}
+          role="progressbar"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <motion.div
+            initial={{ width: 0 }}
+            animate={{ width: `${pct}%` }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            style={{ height: '100%', background: 'var(--green)', borderRight: pct > 0 ? '2px solid var(--ink)' : 'none' }}
+          />
         </div>
       </Card>
 
-      <div className="toolbar-row">
-        <FilterTabs options={CATEGORIES} value={category} onChange={setCategory} />
+      <div style={{ marginBottom: 24 }}>
+        <FilterTabs options={CATEGORIES} value={category} onChange={setCategory} layoutGroup="wishlist-tabs" />
       </div>
 
       {loading ? (
         <div className="wishlist-grid">
           {Array.from({ length: 6 }).map((_, i) => (
             <Card key={i} padded>
-              <Skeleton height={150} style={{ marginBottom: 14 }} />
+              <Skeleton height={160} style={{ marginBottom: 14 }} />
               <Skeleton height={22} width="70%" style={{ marginBottom: 8 }} />
               <Skeleton height={16} width="90%" />
             </Card>
@@ -199,75 +220,116 @@ export default function WishlistPage({ call, token, notify }) {
         <EmptyState
           icon={Heart}
           title="No dreams in this category yet"
-          description="Save a cute cafe, trip spot, movie night, or someday wish to look forward to."
+          description="Save a cafe, trip, movie night, or someday wish to look forward to together."
           action={<Button onClick={openCreate}>Add First Dream</Button>}
         />
       ) : (
         <div className="wishlist-grid">
-          {visible.map((item) => {
+          {visible.map((item, idx) => {
             const pr = PRIORITY_META[item.priority] || PRIORITY_META.medium;
-            const catTone = CATEGORY_TONES[item.category] || 'rose';
+            const catTone = CAT_BADGE_TONE[item.category] || 'sky';
             return (
-              <Card key={item.id} interactive className={`wish-card${item.completed ? ' completed' : ''}`}>
-                <div className="wish-thumb">
-                  {item.imageUrl ? (
-                    <img src={resolveMediaUrl(item.imageUrl)} alt={item.title} />
-                  ) : (
-                    <Heart size={30} strokeWidth={1.7} />
-                  )}
-                  <span style={{ position: 'absolute', left: 12, top: 12 }}>
-                    <Badge tone={catTone}>{labelForCat(item.category)}</Badge>
-                  </span>
-                </div>
-
-                <div className="wish-body">
-                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-                    <h3 className="wish-title">{item.title}</h3>
-                    <button
-                      type="button"
-                      className={`check-btn${item.completed ? ' checked' : ''}`}
-                      onClick={() => handleToggle(item)}
-                      aria-label={item.completed ? 'Mark incomplete' : 'Mark completed'}
-                    >
-                      {item.completed && <Check size={16} strokeWidth={2.5} />}
-                    </button>
-                  </div>
-
-                  {item.description && (
-                    <p style={{ margin: 0, fontSize: '0.96rem', color: 'var(--text-secondary)', flex: 1 }}>
-                      {item.description}
-                    </p>
-                  )}
-
-                  <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
-                    <Badge tone={pr.tone}>{pr.label}</Badge>
-                    {item.estimatedBudget && <Badge tone="butter">{item.estimatedBudget}</Badge>}
-                    <Badge tone={item.completed ? 'mint' : 'peach'}>{item.completed ? 'Completed' : 'Upcoming'}</Badge>
-                  </div>
-
+              <ScrollReveal key={item.id} delay={Math.min(idx * 0.04, 0.2)}>
+                <Card
+                  interactive
+                  style={{
+                    overflow: 'hidden',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    height: '100%',
+                    background: item.completed ? 'var(--green-soft)' : 'var(--paper)',
+                  }}
+                >
                   <div
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      paddingTop: 12,
-                      borderTop: '1.5px solid var(--border)',
+                      height: 180,
+                      borderBottom: '2px solid var(--ink)',
+                      background: `var(--${catTone === 'orange-red' ? 'pink' : catTone}-soft, var(--sky-soft))`,
+                      position: 'relative',
+                      display: 'grid',
+                      placeItems: 'center',
+                      overflow: 'hidden',
                     }}
                   >
-                    <Button variant={item.completed ? 'secondary' : 'soft'} size="sm" onClick={() => handleToggle(item)}>
-                      {item.completed ? 'Undo Complete' : 'Mark Completed'}
-                    </Button>
-                    <div style={{ display: 'flex', gap: 4 }}>
-                      <Button variant="ghost" icon onClick={() => openEdit(item)} aria-label="Edit wish">
-                        <Edit3 size={16} />
+                    {item.imageUrl ? (
+                      <img src={resolveMediaUrl(item.imageUrl)} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      <Heart size={34} strokeWidth={2} />
+                    )}
+                    <span style={{ position: 'absolute', left: 12, top: 12 }}>
+                      <Badge tone={catTone}>{labelForCat(item.category)}</Badge>
+                    </span>
+                  </div>
+
+                  <div style={{ padding: '18px 20px 20px', display: 'flex', flexDirection: 'column', gap: 12, flex: 1 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                      <h3
+                        style={{
+                          fontSize: '1.24rem',
+                          textDecoration: item.completed ? 'line-through' : 'none',
+                        }}
+                      >
+                        {item.title}
+                      </h3>
+
+                      {/* Animated SVG Check-Draw Checkbox */}
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.86 }}
+                        onClick={() => handleToggle(item)}
+                        aria-label={item.completed ? 'Mark incomplete' : 'Mark completed'}
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: 9,
+                          border: '2px solid var(--ink)',
+                          background: item.completed ? 'var(--green)' : 'var(--white)',
+                          boxShadow: '2px 2px 0px var(--ink)',
+                          display: 'grid',
+                          placeItems: 'center',
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                          <motion.path
+                            d="M5 13l4 4L19 7"
+                            initial={false}
+                            animate={{ pathLength: item.completed ? 1 : 0, opacity: item.completed ? 1 : 0 }}
+                            transition={{ duration: 0.25 }}
+                          />
+                        </svg>
+                      </motion.button>
+                    </div>
+
+                    {item.description && (
+                      <p style={{ margin: 0, fontSize: '0.98rem', color: 'var(--ink-secondary)', flex: 1 }}>
+                        {item.description}
+                      </p>
+                    )}
+
+                    <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                      <Badge tone={pr.tone}>{pr.label}</Badge>
+                      {item.estimatedBudget && <Badge tone="lemon">{item.estimatedBudget}</Badge>}
+                      <Badge tone={item.completed ? 'green' : 'pink'}>{item.completed ? 'Completed!' : 'Upcoming'}</Badge>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, borderTop: '2px solid var(--ink)' }}>
+                      <Button variant={item.completed ? 'secondary' : 'green'} size="sm" onClick={() => handleToggle(item)}>
+                        {item.completed ? 'Undo Complete' : 'Mark Done'}
                       </Button>
-                      <Button variant="ghost" icon onClick={() => setDeleteTarget(item)} aria-label="Delete wish">
-                        <Trash2 size={16} />
-                      </Button>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <Button variant="secondary" icon onClick={() => openEdit(item)} aria-label="Edit wish">
+                          <Edit3 size={16} />
+                        </Button>
+                        <Button variant="danger" icon onClick={() => setDeleteTarget(item)} aria-label="Delete wish">
+                          <Trash2 size={16} />
+                        </Button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </Card>
+                </Card>
+              </ScrollReveal>
             );
           })}
         </div>
@@ -276,8 +338,8 @@ export default function WishlistPage({ call, token, notify }) {
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editing ? 'Edit dream' : 'Add to Our Dream List'}
-        subtitle="Something fun to explore, eat, watch, or celebrate together."
+        title={editing ? 'Edit Dream' : 'Add to Our Dream List'}
+        subtitle="Something fun to explore, taste, watch, or celebrate together."
       >
         <form className="form-grid" onSubmit={handleSave}>
           <ImageUpload
@@ -287,7 +349,6 @@ export default function WishlistPage({ call, token, notify }) {
             token={token}
             onError={(msg) => notify(msg, 'error')}
           />
-
           <Field label="Title" htmlFor="wish-title">
             <Input
               id="wish-title"
@@ -298,7 +359,6 @@ export default function WishlistPage({ call, token, notify }) {
               required
             />
           </Field>
-
           <Field label="Description" htmlFor="wish-desc">
             <Textarea
               id="wish-desc"
@@ -308,14 +368,9 @@ export default function WishlistPage({ call, token, notify }) {
               maxLength={600}
             />
           </Field>
-
           <div className="form-row-2">
             <Field label="Category" htmlFor="wish-cat">
-              <Select
-                id="wish-cat"
-                value={form.category}
-                onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-              >
+              <Select id="wish-cat" value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}>
                 {CATEGORIES.filter((c) => c.value !== 'all').map((c) => (
                   <option key={c.value} value={c.value}>
                     {c.label}
@@ -324,18 +379,13 @@ export default function WishlistPage({ call, token, notify }) {
               </Select>
             </Field>
             <Field label="Priority" htmlFor="wish-pri">
-              <Select
-                id="wish-pri"
-                value={form.priority}
-                onChange={(e) => setForm((f) => ({ ...f, priority: e.target.value }))}
-              >
+              <Select id="wish-pri" value={form.priority} onChange={(e) => setForm((f) => ({ ...f, priority: e.target.value }))}>
                 <option value="high">High Priority</option>
                 <option value="medium">Medium</option>
                 <option value="low">Someday</option>
               </Select>
             </Field>
           </div>
-
           <Field label="Estimated budget (optional)" htmlFor="wish-budget">
             <Input
               id="wish-budget"
@@ -345,7 +395,6 @@ export default function WishlistPage({ call, token, notify }) {
               maxLength={60}
             />
           </Field>
-
           <div className="modal-footer" style={{ paddingBottom: 0 }}>
             <Button variant="secondary" onClick={() => setFormOpen(false)}>
               Cancel

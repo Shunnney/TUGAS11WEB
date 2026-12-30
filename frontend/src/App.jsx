@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { MotionConfig } from 'motion/react';
 import { api } from './api';
 import AuthScreen from './components/AuthScreen';
 import Layout, { NAV_ITEMS } from './components/Layout';
@@ -11,8 +12,11 @@ import LettersPage from './pages/LettersPage';
 import MemoriesPage from './pages/MemoriesPage';
 import SettingsPage from './pages/SettingsPage';
 import WishlistPage from './pages/WishlistPage';
+import { fireCelebration, fireSoftPop, fireStampPop } from './utils/confetti';
 
 const VALID_PAGES = new Set(NAV_ITEMS.map((n) => n.id));
+const SIDEBAR_KEY = 'bestie_sidebar_collapsed';
+const MOTION_KEY = 'bestie_reduced_motion';
 
 function loadSession() {
   try {
@@ -22,11 +26,19 @@ function loadSession() {
   }
 }
 
+function readBool(key) {
+  try {
+    return localStorage.getItem(key) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 function readHashRoute() {
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
-  if (raw === 'countdown') return { page: 'calendar', calendarTab: 'countdown' };
-  if (VALID_PAGES.has(raw)) return { page: raw, calendarTab: 'calendar' };
-  return { page: 'home', calendarTab: 'calendar' };
+  if (raw === 'countdown') return { page: 'calendar', calendarTab: 'countdown', albumId: null };
+  if (VALID_PAGES.has(raw)) return { page: raw, calendarTab: 'calendar', albumId: null };
+  return { page: 'home', calendarTab: 'calendar', albumId: null };
 }
 
 export default function App() {
@@ -34,6 +46,36 @@ export default function App() {
   const [route, setRoute] = useState(readHashRoute);
   const [profile, setProfile] = useState(null);
   const [toasts, setToasts] = useState([]);
+
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readBool(SIDEBAR_KEY));
+  const [reducedMotion, setReducedMotion] = useState(() => readBool(MOTION_KEY));
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_KEY, String(sidebarCollapsed));
+    } catch {
+      // ignore
+    }
+  }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(MOTION_KEY, String(reducedMotion));
+    } catch {
+      // ignore
+    }
+    document.documentElement.dataset.reducedMotion = reducedMotion ? 'true' : 'false';
+  }, [reducedMotion]);
+
+  const celebrate = useCallback(
+    (style = 'burst') => {
+      if (reducedMotion) return;
+      if (style === 'stamp') fireStampPop();
+      else if (style === 'soft') fireSoftPop();
+      else fireCelebration();
+    },
+    [reducedMotion],
+  );
 
   const notify = useCallback((message, tone = 'info') => {
     const id = `${Date.now()}-${Math.random()}`;
@@ -52,14 +94,18 @@ export default function App() {
     setSession(next);
   }, []);
 
-  const navigate = useCallback((nextTarget) => {
+  const navigate = useCallback((nextTarget, opts = {}) => {
     if (nextTarget === 'countdown') {
-      setRoute({ page: 'calendar', calendarTab: 'countdown' });
+      setRoute({ page: 'calendar', calendarTab: 'countdown', albumId: null });
       if (window.location.hash !== '#countdown') window.location.hash = '#countdown';
       return;
     }
     const target = VALID_PAGES.has(nextTarget) ? nextTarget : 'home';
-    setRoute({ page: target, calendarTab: 'calendar' });
+    setRoute({
+      page: target,
+      calendarTab: opts.calendarTab || 'calendar',
+      albumId: opts.albumId || null,
+    });
     if (window.location.hash !== `#${target}`) {
       window.location.hash = `#${target}`;
     }
@@ -71,7 +117,6 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  // Authenticated API helper: clears session automatically on 401 token expiry
   const call = useCallback(
     async (path, opts) => {
       try {
@@ -108,58 +153,82 @@ export default function App() {
     [session, saveSession],
   );
 
-  if (!session) {
-    return (
-      <>
-        <AuthScreen
-          onLogin={(data) => {
-            saveSession(data);
-            navigate('home');
-          }}
-        />
-        <ToastContainer toasts={toasts} />
-      </>
-    );
-  }
-
   return (
-    <>
-      <Layout
-        activePage={route.page}
-        onNavigate={navigate}
-        user={session.user}
-        profile={profile}
-        onLogout={() => saveSession(null)}
-      >
-        {route.page === 'home' && (
-          <HomePage call={call} onNavigate={navigate} profile={profile} onProfileLoaded={setProfile} />
-        )}
-        {route.page === 'memories' && <MemoriesPage call={call} token={session.accessToken} notify={notify} />}
-        {route.page === 'wishlist' && <WishlistPage call={call} token={session.accessToken} notify={notify} />}
-        {route.page === 'ai' && <BestieAiPage call={call} notify={notify} />}
-        {route.page === 'letters' && <LettersPage call={call} user={session.user} notify={notify} />}
-        {route.page === 'coupons' && <CouponsPage call={call} notify={notify} />}
-        {route.page === 'calendar' && (
-          <CalendarCountdownPage
-            call={call}
-            token={session.accessToken}
-            notify={notify}
-            initialTab={route.calendarTab}
+    <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
+      {!session ? (
+        <>
+          <AuthScreen
+            onLogin={(data) => {
+              saveSession(data);
+              navigate('home');
+            }}
           />
-        )}
-        {route.page === 'settings' && (
-          <SettingsPage
-            call={call}
-            token={session.accessToken}
+          <ToastContainer toasts={toasts} />
+        </>
+      ) : (
+        <>
+          <Layout
+            activePage={route.page}
+            onNavigate={navigate}
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
             user={session.user}
             profile={profile}
-            onProfileUpdated={handleProfileUpdate}
             onLogout={() => saveSession(null)}
-            notify={notify}
-          />
-        )}
-      </Layout>
-      <ToastContainer toasts={toasts} />
-    </>
+          >
+            {route.page === 'home' && (
+              <HomePage call={call} onNavigate={navigate} profile={profile} onProfileLoaded={setProfile} />
+            )}
+            {route.page === 'memories' && (
+              <MemoriesPage
+                call={call}
+                token={session.accessToken}
+                notify={notify}
+                celebrate={celebrate}
+                initialAlbumId={route.albumId}
+              />
+            )}
+            {route.page === 'wishlist' && (
+              <WishlistPage call={call} token={session.accessToken} notify={notify} celebrate={celebrate} />
+            )}
+            {route.page === 'ai' && (
+              <BestieAiPage call={call} notify={notify} celebrate={celebrate} onNavigate={navigate} />
+            )}
+            {route.page === 'letters' && (
+              <LettersPage call={call} user={session.user} notify={notify} celebrate={celebrate} />
+            )}
+            {route.page === 'coupons' && (
+              <CouponsPage call={call} notify={notify} celebrate={celebrate} />
+            )}
+            {route.page === 'calendar' && (
+              <CalendarCountdownPage
+                call={call}
+                token={session.accessToken}
+                notify={notify}
+                celebrate={celebrate}
+                initialTab={route.calendarTab}
+              />
+            )}
+            {route.page === 'settings' && (
+              <SettingsPage
+                call={call}
+                token={session.accessToken}
+                user={session.user}
+                profile={profile}
+                onProfileUpdated={handleProfileUpdate}
+                sidebarCollapsed={sidebarCollapsed}
+                onToggleSidebar={() => setSidebarCollapsed((v) => !v)}
+                reducedMotion={reducedMotion}
+                onToggleReducedMotion={() => setReducedMotion((v) => !v)}
+                onLogout={() => saveSession(null)}
+                notify={notify}
+                celebrate={celebrate}
+              />
+            )}
+          </Layout>
+          <ToastContainer toasts={toasts} />
+        </>
+      )}
+    </MotionConfig>
   );
 }

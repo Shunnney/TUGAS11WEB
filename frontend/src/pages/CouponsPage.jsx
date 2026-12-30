@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { motion } from 'motion/react';
 import { Check, Edit3, Gift, Plus, Ticket, Trash2 } from 'lucide-react';
 import {
   Badge,
@@ -11,24 +12,19 @@ import {
   Input,
   Modal,
   PageHeader,
+  ScrollReveal,
   Skeleton,
   Textarea,
 } from '../components/ui';
 import { formatShortDate } from '../utils/dates';
 
 const FILTER_OPTIONS = [
-  { value: 'all', label: 'All Coupons' },
-  { value: 'available', label: 'Available' },
-  { value: 'redeemed', label: 'Redeemed' },
+  { value: 'all', label: 'All Coupons', color: 'var(--lemon)' },
+  { value: 'available', label: 'Available', color: 'var(--green)' },
+  { value: 'redeemed', label: 'Redeemed', color: 'var(--pink)' },
 ];
 
-const COUPON_PALETTES = [
-  { bg: '#FDE9F0', border: '#E88EAD' }, // Rose Pink
-  { bg: '#EFEAFC', border: '#B7A4E8' }, // Lavender
-  { bg: '#FFF0E5', border: '#FFB58E' }, // Peach
-  { bg: '#FEF8DE', border: '#F6D978' }, // Butter Yellow
-  { bg: '#E9F7F0', border: '#A8D9C2' }, // Mint
-];
+const TICKET_COLORS = ['var(--sky)', 'var(--mango)', 'var(--pink)', 'var(--green)', 'var(--lemon)'];
 
 const EMPTY_FORM = {
   emoji: '🧋',
@@ -36,10 +32,11 @@ const EMPTY_FORM = {
   description: '',
 };
 
-export default function CouponsPage({ call, notify }) {
+export default function CouponsPage({ call, notify, celebrate }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
+  const [justRedeemedId, setJustRedeemedId] = useState(null);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -94,11 +91,12 @@ export default function CouponsPage({ call, notify }) {
       if (editing) {
         const updated = await call(`/coupons/${editing.id}`, { method: 'PATCH', body: form });
         setItems((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-        notify('Coupon updated');
+        notify('Coupon updated!');
       } else {
         const created = await call('/coupons', { method: 'POST', body: form });
         setItems((prev) => [created, ...prev]);
-        notify('New coupon added to your book!');
+        celebrate?.();
+        notify('New coupon printed into your book!');
       }
       setFormOpen(false);
     } catch {
@@ -112,7 +110,9 @@ export default function CouponsPage({ call, notify }) {
     try {
       const updated = await call(`/coupons/${coupon.id}/redeem`, { method: 'POST' });
       setItems((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-      notify('Coupon redeemed — go claim your prize!');
+      setJustRedeemedId(updated.id);
+      celebrate?.('stamp');
+      notify('REDEEMED! Go collect your bestie treat!');
     } catch {
       // handled
     }
@@ -136,24 +136,24 @@ export default function CouponsPage({ call, notify }) {
   return (
     <div>
       <PageHeader
-        eyebrow="Redeemable Anytime"
+        eyebrow="Perforated Bestie Vouchers"
         title="Bestie Coupons"
         subtitle={
           loading
             ? 'Opening your coupon book...'
-            : `${availableCount} of ${items.length} coupons ready to redeem. No expiry date, no refunds on hugs.`
+            : `${availableCount} of ${items.length} coupons ready to redeem. No expiry date, no refunds on hugs!`
         }
         actions={
           <Button onClick={openCreate}>
-            <Plus size={18} /> Add Coupon
+            <Plus size={18} /> Print New Coupon
           </Button>
         }
       />
 
-      <div className="toolbar-row">
-        <FilterTabs options={FILTER_OPTIONS} value={filter} onChange={setFilter} />
-        <Badge tone="berry">
-          <Gift size={14} /> {availableCount} Ready to Redeem
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginBottom: 24 }}>
+        <FilterTabs options={FILTER_OPTIONS} value={filter} onChange={setFilter} layoutGroup="coupon-tabs" />
+        <Badge tone="orange-red">
+          <Gift size={15} /> {availableCount} Ready to Redeem
         </Badge>
       </div>
 
@@ -163,7 +163,7 @@ export default function CouponsPage({ call, notify }) {
             <Card key={i} padded>
               <Skeleton height={24} width="65%" style={{ marginBottom: 10 }} />
               <Skeleton height={18} width="90%" style={{ marginBottom: 16 }} />
-              <Skeleton height={38} width={130} />
+              <Skeleton height={40} width={140} />
             </Card>
           ))}
         </div>
@@ -171,70 +171,75 @@ export default function CouponsPage({ call, notify }) {
         <EmptyState
           icon={Ticket}
           title={filter === 'all' ? 'Your coupon book is empty' : `No ${filter} coupons`}
-          description="Create fun, heartfelt vouchers — boba runs, 2 AM rant calls, or photographer duty."
+          description="Print playful vouchers — boba runs, 2 AM rant calls, or official photographer duty!"
           action={filter === 'all' && <Button onClick={openCreate}>Create First Coupon</Button>}
         />
       ) : (
         <div className="coupons-grid">
-          {visible.map((c, idx) => {
-            const pal = COUPON_PALETTES[idx % COUPON_PALETTES.length];
-            return (
+          {visible.map((c, idx) => (
+            <ScrollReveal key={c.id} delay={Math.min(idx * 0.04, 0.2)}>
               <article
-                key={c.id}
-                className={`coupon-ticket${c.redeemed ? ' redeemed' : ''}`}
-                style={{ '--coupon-bg': pal.bg, '--coupon-border': pal.border }}
+                className="ticket-card"
+                style={{ '--ticket-color': TICKET_COLORS[idx % TICKET_COLORS.length] }}
               >
-                <div className="coupon-stub" aria-hidden="true">
-                  <span>{c.emoji}</span>
+                <div className="ticket-stub" aria-hidden="true">
+                  <span style={{ opacity: c.redeemed ? 0.55 : 1 }}>{c.emoji}</span>
                 </div>
 
-                <div className="coupon-body">
-                  <div className="coupon-content">
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-                      <h3 style={{ fontSize: '1.26rem', overflowWrap: 'anywhere' }}>{c.title}</h3>
-                      {c.redeemed ? (
-                        <span className="coupon-stamp">REDEEMED</span>
-                      ) : (
-                        <Badge tone="mint">Available</Badge>
-                      )}
-                    </div>
-                    {c.description && (
-                      <p style={{ margin: '8px 0 0', fontSize: '0.96rem', color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>
-                        {c.description}
-                      </p>
-                    )}
-                    {c.redeemed && c.redeemedAt && (
-                      <div style={{ marginTop: 8, fontSize: '0.86rem', color: 'var(--berry)', fontWeight: 600 }}>
-                        Redeemed on {formatShortDate(c.redeemedAt)}
-                      </div>
+                <div className="ticket-body">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                    <h3 style={{ fontSize: '1.28rem', overflowWrap: 'anywhere' }}>{c.title}</h3>
+                    {c.redeemed ? (
+                      <motion.span
+                        className="redeemed-ink-stamp"
+                        initial={justRedeemedId === c.id ? { scale: 2.3, opacity: 0, rotate: -22 } : false}
+                        animate={{ scale: 1, opacity: 1, rotate: -9 }}
+                        transition={{ type: 'spring', stiffness: 420, damping: 18 }}
+                      >
+                        REDEEMED
+                      </motion.span>
+                    ) : (
+                      <Badge tone="green">Available</Badge>
                     )}
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 'auto', paddingTop: 12 }}>
+                  {c.description && (
+                    <p style={{ margin: 0, fontSize: '0.98rem', color: 'var(--ink-secondary)', fontWeight: 500, overflowWrap: 'anywhere' }}>
+                      {c.description}
+                    </p>
+                  )}
+
+                  {c.redeemed && c.redeemedAt && (
+                    <div className="hand" style={{ fontSize: '1.28rem', color: 'var(--orange-red-deep)' }}>
+                      Redeemed on {formatShortDate(c.redeemedAt)}
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 'auto', paddingTop: 12, flexWrap: 'wrap' }}>
                     {!c.redeemed && (
                       <Button size="sm" onClick={() => handleRedeem(c)}>
-                        <Check size={16} /> Redeem Now
+                        <Check size={16} /> Redeem Coupon
                       </Button>
                     )}
                     <Button variant="secondary" size="sm" onClick={() => openEdit(c)}>
                       <Edit3 size={15} /> Edit
                     </Button>
-                    <Button variant="ghost" icon onClick={() => setDeleteTarget(c)} aria-label="Delete coupon">
+                    <Button variant="danger" icon onClick={() => setDeleteTarget(c)} aria-label="Delete coupon">
                       <Trash2 size={16} />
                     </Button>
                   </div>
                 </div>
               </article>
-            );
-          })}
+            </ScrollReveal>
+          ))}
         </div>
       )}
 
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editing ? 'Edit coupon' : 'Create a new coupon'}
-        subtitle="Add a playful promise your bestie can redeem anytime."
+        title={editing ? 'Edit Coupon' : 'Print a New Coupon'}
+        subtitle="Add a sweet or funny promise your bestie can redeem anytime."
       >
         <form className="form-grid" onSubmit={handleSave}>
           <div style={{ display: 'grid', gridTemplateColumns: '104px 1fr', gap: 14 }}>
@@ -245,7 +250,7 @@ export default function CouponsPage({ call, notify }) {
                 onChange={(e) => setForm((f) => ({ ...f, emoji: e.target.value }))}
                 maxLength={8}
                 required
-                style={{ textAlign: 'center', fontSize: '1.4rem' }}
+                style={{ textAlign: 'center', fontSize: '1.45rem' }}
               />
             </Field>
             <Field label="Coupon title" htmlFor="cpn-title">
@@ -259,23 +264,21 @@ export default function CouponsPage({ call, notify }) {
               />
             </Field>
           </div>
-
           <Field label="Fine print" htmlFor="cpn-desc">
             <Textarea
               id="cpn-desc"
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              placeholder="Add the sweet or funny terms & conditions..."
+              placeholder="Write the fun terms & conditions..."
               maxLength={300}
             />
           </Field>
-
           <div className="modal-footer" style={{ paddingBottom: 0 }}>
             <Button variant="secondary" onClick={() => setFormOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? 'Saving...' : editing ? 'Save Changes' : 'Add to Book'}
+              {saving ? 'Printing...' : editing ? 'Save Changes' : 'Add to Book'}
             </Button>
           </div>
         </form>
@@ -286,7 +289,7 @@ export default function CouponsPage({ call, notify }) {
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
         busy={deleting}
-        title="Delete this coupon?"
+        title="Tear up this coupon?"
         description={`"${deleteTarget?.title}" will be permanently removed from your coupon book.`}
       />
     </div>

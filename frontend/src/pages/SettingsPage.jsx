@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { motion } from 'motion/react';
 import { LogOut, Save, Shield } from 'lucide-react';
 import {
   Avatar,
+  Badge,
   Button,
   Card,
   Field,
@@ -9,11 +11,46 @@ import {
   Input,
   PageHeader,
   Skeleton,
+  SPRING_SNAPPY,
   Textarea,
 } from '../components/ui';
 import { formatLongDate } from '../utils/dates';
 
-export default function SettingsPage({ call, token, user, profile, onProfileUpdated, onLogout, notify }) {
+function SpringToggle({ checked, onToggle, label, description }) {
+  return (
+    <div className="toggle-row">
+      <div>
+        <div style={{ fontWeight: 800, fontSize: '0.98rem' }}>{label}</div>
+        <div style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>{description}</div>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        className={`toggle-track${checked ? ' on' : ''}`}
+        onClick={onToggle}
+      >
+        <motion.span layout className="toggle-thumb" transition={SPRING_SNAPPY} />
+      </button>
+    </div>
+  );
+}
+
+export default function SettingsPage({
+  call,
+  token,
+  user,
+  profile,
+  onProfileUpdated,
+  sidebarCollapsed,
+  onToggleSidebar,
+  reducedMotion,
+  onToggleReducedMotion,
+  onLogout,
+  notify,
+  celebrate,
+}) {
   const [loading, setLoading] = useState(!profile);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -22,7 +59,7 @@ export default function SettingsPage({ call, token, user, profile, onProfileUpda
     friendshipStartDate: profile?.friendshipStartDate || '',
     myCity: profile?.myCity || '',
     bestieCity: profile?.bestieCity || '',
-    motto: profile?.motto || 'Making memories, planning adventures, and finding new places together.',
+    motto: profile?.motto || 'Making memories, planning trips, and finding cute new places together.',
     myAvatarUrl: profile?.myAvatarUrl || '',
     bestieAvatarUrl: profile?.bestieAvatarUrl || '',
   });
@@ -52,7 +89,8 @@ export default function SettingsPage({ call, token, user, profile, onProfileUpda
     try {
       const updated = await call('/profile', { method: 'PATCH', body: form });
       onProfileUpdated?.(updated);
-      notify('Profile settings saved!');
+      celebrate?.();
+      notify('Settings saved!');
     } catch {
       // handled
     } finally {
@@ -65,12 +103,12 @@ export default function SettingsPage({ call, token, user, profile, onProfileUpda
       <PageHeader
         eyebrow="Profile & Preferences"
         title="Settings"
-        subtitle="Personalize your names, cities, friendship start date, motto, and profile photos."
+        subtitle="Personalize your names, cities, friendship anniversary, avatars, sidebar mode, and motion preferences."
       />
 
       <div className="settings-grid">
         <Card padded>
-          <h2 style={{ fontSize: '1.45rem', marginBottom: 18 }}>Friendship Profile</h2>
+          <h2 style={{ fontSize: '1.5rem', marginBottom: 18 }}>Friendship Profile</h2>
           {loading ? (
             <div style={{ display: 'grid', gap: 14 }}>
               <Skeleton height={44} />
@@ -105,7 +143,7 @@ export default function SettingsPage({ call, token, user, profile, onProfileUpda
               <Field
                 label="Friendship start date"
                 htmlFor="set-since"
-                hint="Powers your Days of Friendship counter on the Home Dashboard."
+                hint="Calculates your Days of Friendship counter on Home."
               >
                 <Input
                   id="set-since"
@@ -136,7 +174,7 @@ export default function SettingsPage({ call, token, user, profile, onProfileUpda
                 </Field>
               </div>
 
-              <Field label="Homepage subtitle / motto" htmlFor="set-motto">
+              <Field label="Homepage motto" htmlFor="set-motto">
                 <Textarea
                   id="set-motto"
                   value={form.motto}
@@ -173,7 +211,27 @@ export default function SettingsPage({ call, token, user, profile, onProfileUpda
         </Card>
 
         <div style={{ display: 'grid', gap: 18 }}>
-          <Card padded>
+          {/* Experience Toggles */}
+          <Card padded style={{ background: 'var(--sky-soft)' }}>
+            <h2 style={{ fontSize: '1.35rem', marginBottom: 14 }}>Display &amp; Motion</h2>
+            <div style={{ display: 'grid', gap: 12 }}>
+              <SpringToggle
+                checked={sidebarCollapsed}
+                onToggle={onToggleSidebar}
+                label="Compact Sidebar"
+                description="Keep the desktop sidebar collapsed to icons for extra screen width."
+              />
+              <SpringToggle
+                checked={reducedMotion}
+                onToggle={onToggleReducedMotion}
+                label="Reduced Motion"
+                description="Disable spring animations, confetti bursts, and 3D flips."
+              />
+            </div>
+          </Card>
+
+          {/* Account Card */}
+          <Card padded style={{ background: 'var(--pink-soft)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16 }}>
               <div className="avatar-pair">
                 <Avatar src={form.myAvatarUrl} name={form.name || 'You'} size={54} />
@@ -183,13 +241,13 @@ export default function SettingsPage({ call, token, user, profile, onProfileUpda
                 <h3 style={{ fontSize: '1.25rem' }}>
                   {form.name || 'You'} &amp; {form.bestieName || 'Bestie'}
                 </h3>
-                <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{user?.email}</div>
+                <div style={{ fontSize: '0.92rem', color: 'var(--ink-secondary)', fontWeight: 600 }}>{user?.email}</div>
               </div>
             </div>
 
             {profile?.joinedAt && (
-              <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: 16 }}>
-                Space created on {formatLongDate(profile.joinedAt)}
+              <div style={{ marginBottom: 14 }}>
+                <Badge tone="paper">Space created {formatLongDate(profile.joinedAt)}</Badge>
               </div>
             )}
 
@@ -198,15 +256,15 @@ export default function SettingsPage({ call, token, user, profile, onProfileUpda
             </Button>
           </Card>
 
-          <Card padded style={{ background: 'var(--mint-tint)', borderColor: 'rgba(168, 217, 194, 0.7)' }}>
+          {/* Security Info */}
+          <Card padded style={{ background: 'var(--green-soft)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <Shield size={18} style={{ color: 'var(--mint-deep)' }} />
+              <Shield size={19} strokeWidth={2.3} />
               <h3 style={{ fontSize: '1.15rem' }}>Privacy &amp; Security</h3>
             </div>
-            <p style={{ margin: 0, fontSize: '0.93rem', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
-              Protected with bcrypt password hashing and signed JWT sessions. All photo albums, wishlists, letters,
-              calendar events, and coupons are private to your account, and AI / Places API keys remain strictly on the
-              NestJS backend.
+            <p style={{ margin: 0, fontSize: '0.94rem', color: 'var(--ink-secondary)', fontWeight: 500 }}>
+              Protected with bcrypt password hashing and signed JWT auth. All albums, letters, wishes, dates, and
+              coupons are private to your account, and AI keys remain strictly on the NestJS server.
             </p>
           </Card>
         </div>
