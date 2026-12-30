@@ -26,7 +26,7 @@ import { WishlistModule } from './wishlist/wishlist.module';
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (c: ConfigService) => {
-        const url = c.getOrThrow<string>('DATABASE_URL');
+        const url = c.getOrThrow<string>('DATABASE_URL').trim().replace(/^["']|["']$/g, '');
         const useSsl = url.includes('neon.tech') || url.includes('sslmode=require');
         return {
           type: 'postgres' as const,

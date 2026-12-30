@@ -20,11 +20,14 @@ export class StorageService {
   private readonly localUploadsDir = path.join(process.cwd(), 'uploads');
 
   constructor(private config: ConfigService) {
-    this.endpoint = (this.config.get<string>('AWS_ENDPOINT_URL_S3') ?? '').trim().replace(/\/$/, '');
-    this.bucket = (this.config.get<string>('NEON_STORAGE_BUCKET') ?? 'media').trim();
-    const region = (this.config.get<string>('AWS_REGION') ?? 'us-east-1').trim();
-    const accessKeyId = (this.config.get<string>('AWS_ACCESS_KEY_ID') ?? '').trim();
-    const secretAccessKey = (this.config.get<string>('AWS_SECRET_ACCESS_KEY') ?? '').trim();
+    const clean = (key: string, fallback = '') =>
+      (this.config.get<string>(key) ?? fallback).trim().replace(/^["']|["']$/g, '');
+
+    this.endpoint = clean('AWS_ENDPOINT_URL_S3').replace(/\/$/, '');
+    this.bucket = clean('NEON_STORAGE_BUCKET', 'media');
+    const region = clean('AWS_REGION', 'us-east-1');
+    const accessKeyId = clean('AWS_ACCESS_KEY_ID');
+    const secretAccessKey = clean('AWS_SECRET_ACCESS_KEY');
 
     if (this.endpoint && accessKeyId && secretAccessKey) {
       this.s3 = new S3Client({
