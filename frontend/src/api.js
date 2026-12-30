@@ -38,24 +38,17 @@ export async function uploadImage(file, token) {
   return data;
 }
 
-// Multi-photo upload for Our Memories albums (up to 15 images per session)
+// Multi-photo upload for Our Memories albums (uploads in small batches so each request stays under Vercel's 4.5 MB limit)
 export async function uploadImages(files, token) {
-  const form = new FormData();
-  for (const file of files) {
-    form.append('files', file);
+  const list = Array.from(files);
+  const results = [];
+  const batchSize = 3;
+  for (let i = 0; i < list.length; i += batchSize) {
+    const chunk = list.slice(i, i + batchSize);
+    const uploaded = await Promise.all(chunk.map((file) => uploadImage(file, token)));
+    results.push(...uploaded);
   }
-  const res = await fetch(`${API_BASE}/uploads/images`, {
-    method: 'POST',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    body: form,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(Array.isArray(data.message) ? data.message.join(', ') : data.message || 'Upload failed');
-    err.status = res.status;
-    throw err;
-  }
-  return data;
+  return { files: results };
 }
 
 export function resolveMediaUrl(url) {

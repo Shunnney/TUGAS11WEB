@@ -10,14 +10,16 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   const uploadsDir = path.join(process.cwd(), 'uploads');
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-  }
+
+  // Trust reverse proxy headers (e.g. Vercel) so rate limiting tracks real client IPs
+  app.set('trust proxy', 1);
 
   // Keep full Helmet security headers while allowing uploaded images to render on the frontend origin
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.enableCors({ origin: process.env.FRONTEND_URL ?? 'http://localhost:5173' });
-  app.useStaticAssets(uploadsDir, { prefix: '/uploads/' });
+  if (fs.existsSync(uploadsDir)) {
+    app.useStaticAssets(uploadsDir, { prefix: '/uploads/' });
+  }
 
   // Reject unexpected fields and malformed input before it reaches any logic
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));

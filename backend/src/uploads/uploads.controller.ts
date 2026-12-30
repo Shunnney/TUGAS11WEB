@@ -2,42 +2,24 @@ import {
   BadRequestException,
   Controller,
   Post,
+  Req,
   UploadedFile,
   UploadedFiles,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
-import { randomUUID } from 'crypto';
-import * as fs from 'fs';
-import { diskStorage } from 'multer';
-import * as path from 'path';
-import { AuthGuard } from '../auth/auth.guard';
+import { memoryStorage } from 'multer';
+import { AuthGuard, AuthedRequest } from '../auth/auth.guard';
+import { StorageService } from './storage.service';
 
-export const UPLOADS_DIR = path.join(process.cwd(), 'uploads');
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-}
-
-const MIME_EXT: Record<string, string> = {
-  'image/jpeg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp',
-  'image/gif': '.gif',
-};
+const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
 const multerOptions = {
-  storage: diskStorage({
-    destination: (_req: unknown, _file: Express.Multer.File, cb: (err: Error | null, dest: string) => void) =>
-      cb(null, UPLOADS_DIR),
-    filename: (_req: unknown, file: Express.Multer.File, cb: (err: Error | null, name: string) => void) => {
-      const ext = MIME_EXT[file.mimetype] ?? '.jpg';
-      cb(null, `${randomUUID()}${ext}`);
-    },
-  }),
+  storage: memoryStorage(), // stateless & safe on Vercel read-only serverless filesystems
   limits: { fileSize: 8 * 1024 * 1024 }, // 8 MB per image
   fileFilter: (_req: unknown, file: Express.Multer.File, cb: (err: Error | null, accept: boolean) => void) => {
-    if (!MIME_EXT[file.mimetype]) {
+    if (!ALLOWED_MIME.has(file.mimetype)) {
       cb(new BadRequestException('Only JPG, PNG, WebP, or GIF images are allowed'), false);
       return;
     }
@@ -48,31 +30,22 @@ const multerOptions = {
 @UseGuards(AuthGuard)
 @Controller('uploads')
 export class UploadsController {
+  constructor(private storage: StorageService) {}
+
   @Post('image')
   @UseInterceptors(FileInterceptor('file', multerOptions))
-  uploadImage(@UploadedFile() file: Express.Multer.File | undefined) {
+  async uploadImage(@Req() req: AuthedRequest, @UploadedFile() file: Express.Multer.File | undefined) {
     if (!file) throw new BadRequestException('Please choose an image file to upload');
-    return {
-      url: `/uploads/${file.filename}`,
-      filename: file.filename,
-      size: file.size,
-      mimetype: file.mimetype,
-    };
+    return this.storage.uploadImage(req.user.sub, file);
   }
 
   @Post('images')
   @UseInterceptors(FilesInterceptor('files', 15, multerOptions))
-  uploadImages(@UploadedFiles() files: Express.Multer.File[] | undefined) {
+  async uploadImages(@Req() req: AuthedRequest, @UploadedFiles() files: Express.Multer.File[] | undefined) {
     if (!files || files.length === 0) {
       throw new BadRequestException('Please select at least one image to upload');
     }
-    return {
-      files: files.map((file) => ({
-        url: `/uploads/${file.filename}`,
-        filename: file.filename,
-        size: file.size,
-        mimetype: file.mimetype,
-      })),
-    };
+    const uploaded = await Promise.all(files.map((file) => this.storage.uploadImage(req.user.sub, file)));
+    return { files: uploaded };
   }
 }

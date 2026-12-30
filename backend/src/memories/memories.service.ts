@@ -1,9 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import * as fs from 'fs';
 import * as path from 'path';
 import { Repository } from 'typeorm';
-import { UPLOADS_DIR } from '../uploads/uploads.controller';
+import { StorageService } from '../uploads/storage.service';
 import { AddPhotosDto, CreateMemoryDto, UpdateMemoryDto, UpdatePhotoDto } from './dto';
 import { MemoryPhoto } from './memory-photo.entity';
 import { Memory } from './memory.entity';
@@ -22,6 +21,7 @@ export class MemoriesService {
   constructor(
     @InjectRepository(Memory) private repo: Repository<Memory>,
     @InjectRepository(MemoryPhoto) private photosRepo: Repository<MemoryPhoto>,
+    private storage: StorageService,
   ) {}
 
   private serialize(memory: Memory) {
@@ -56,14 +56,8 @@ export class MemoriesService {
     return out;
   }
 
-  private safeRemoveLocalUpload(url?: string) {
-    if (!url || !url.startsWith('/uploads/')) return;
-    const base = path.basename(url);
-    if (!base || base.includes('..') || base.includes('/') || base.includes('\\')) return;
-    const full = path.join(UPLOADS_DIR, base);
-    if (full.startsWith(UPLOADS_DIR) && fs.existsSync(full)) {
-      fs.unlink(full, () => {});
-    }
+  private async safeRemoveUpload(url?: string) {
+    await this.storage.deleteByUrl(url);
   }
 
   async findAll(userId: string, filters: MemoryFilters = {}) {
@@ -237,7 +231,7 @@ export class MemoriesService {
 
     const stillReferenced = await this.photosRepo.count({ where: { url: removedUrl } });
     if (stillReferenced === 0) {
-      this.safeRemoveLocalUpload(removedUrl);
+      await this.safeRemoveUpload(removedUrl);
     }
 
     return this.serialize(await this.owned(userId, memoryId));
@@ -255,7 +249,7 @@ export class MemoriesService {
     for (const url of urls) {
       const stillReferenced = await this.photosRepo.count({ where: { url } });
       if (stillReferenced === 0) {
-        this.safeRemoveLocalUpload(url);
+        await this.safeRemoveUpload(url);
       }
     }
   }

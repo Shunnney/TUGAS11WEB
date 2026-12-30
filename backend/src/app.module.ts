@@ -18,16 +18,24 @@ import { WishlistModule } from './wishlist/wishlist.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: ['../.env.local', '.env.local', '.env'],
+    }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (c: ConfigService) => ({
-        type: 'postgres' as const,
-        url: c.getOrThrow<string>('DATABASE_URL'),
-        autoLoadEntities: true,
-        synchronize: true,
-      }),
+      useFactory: (c: ConfigService) => {
+        const url = c.getOrThrow<string>('DATABASE_URL');
+        const useSsl = url.includes('neon.tech') || url.includes('sslmode=require');
+        return {
+          type: 'postgres' as const,
+          url,
+          ...(useSsl ? { ssl: true } : {}),
+          autoLoadEntities: true,
+          synchronize: true,
+        };
+      },
     }),
     AuthModule,
     CouponsModule,
