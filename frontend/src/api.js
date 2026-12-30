@@ -1,4 +1,7 @@
-export const API_BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+export const API_BASE = (
+  import.meta.env.VITE_API_URL ??
+  (import.meta.env.PROD ? '/api' : 'http://localhost:3000')
+).replace(/\/$/, '');
 
 // Attaches "Authorization: Bearer <token>" when a token is provided
 export async function api(path, { method = 'GET', body, token } = {}) {

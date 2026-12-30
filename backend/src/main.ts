@@ -16,7 +16,12 @@ async function bootstrap() {
 
   // Keep full Helmet security headers while allowing uploaded images to render on the frontend origin
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-  app.enableCors({ origin: process.env.FRONTEND_URL ?? 'http://localhost:5173' });
+  const corsOrigin = process.env.FRONTEND_URL
+    ? process.env.FRONTEND_URL.split(',').map((s) => s.trim())
+    : process.env.VERCEL
+      ? true
+      : 'http://localhost:5173';
+  app.enableCors({ origin: corsOrigin });
   if (fs.existsSync(uploadsDir)) {
     app.useStaticAssets(uploadsDir, { prefix: '/uploads/' });
   }
