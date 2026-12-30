@@ -28,15 +28,13 @@ Aplikasi dideploy penuh (frontend, backend, basis data, dan penyimpanan objek me
 
 ### Tangkapan Layar Aplikasi di Production
 
-> **Catatan Lampiran Gambar**: Simpan tangkapan layar ke folder `docs/screenshots/` dengan nama file di bawah agar otomatis tampil di README ini.
-
 1. **Aplikasi berjalan di domain publik (`https://ushomie.vercel.app`)**
 
-   ![Aplikasi Us Homie di Production](docs/screenshots/01-app-production.png)
+   ![Aplikasi Us Homie di Production](SS/01-app-production.png)
 
 2. **Fitur Bestie AI Planner berfungsi di production**
 
-   ![Fitur Bestie AI Planner di Production](docs/screenshots/02-ai-production.png)
+   ![Fitur Bestie AI Planner di Production](SS/02-ai-production.png)
 
 ---
 
@@ -229,7 +227,7 @@ Untuk lingkungan production, proyek ini menggunakan **Neon Serverless PostgreSQL
 
 ### Bukti Tab Network Tanpa CORS Error
 
-![Bukti Komunikasi Frontend-Backend di Tab Network](docs/screenshots/03-network-cors.png)
+![Bukti Komunikasi Frontend-Backend di Tab Network](SS/03-network-cors.png)
 
 ---
 
@@ -265,6 +263,6 @@ Berikut kendala nyata yang benar-benar dialami selama proses deployment **Us Hom
 - **Gejala / Diagnosis**: Saat pertama kali menambahkan `vercel.json` tanpa properti `"framework"` eksplisit di dalam `services` (dan dengan nested service `rewrites`), layar import Vercel hanya menampilkan service `frontend` (Vite) dan menyembunyikan `backend` (NestJS).
 - **Solusi**: Menetapkan `"framework": "nestjs"` dan `"framework": "vite"` secara eksplisit di bawah `services` pada `vercel.json` sesuai spesifikasi Vercel Services, serta memindahkan normalisasi prefix `/api` ke middleware Express di `backend/src/main.ts` sehingga kedua service terdeteksi, ter-build, dan ter-deploy bersama di satu domain.
 
-### Bukti Diagnosis (Opsional)
+### Bukti Diagnosis di Vercel
 
-![Bukti Log Diagnosis di Vercel](docs/screenshots/04-vercel-logs-troubleshoot.png)
+![Bukti Log Diagnosis di Vercel](SS/04-vercel-logs-troubleshoot.png)
