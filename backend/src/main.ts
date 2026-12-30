@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import type { NextFunction, Request, Response } from 'express';
 import * as fs from 'fs';
 import helmet from 'helmet';
 import * as path from 'path';
@@ -13,6 +14,14 @@ async function bootstrap() {
 
   // Trust reverse proxy headers (e.g. Vercel) so rate limiting tracks real client IPs
   app.set('trust proxy', 1);
+
+  // Support both /api/* (Vercel Services) and /* (local dev) seamlessly
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    if (req.url === '/api' || req.url.startsWith('/api/')) {
+      req.url = req.url.slice(4) || '/';
+    }
+    next();
+  });
 
   // Keep full Helmet security headers while allowing uploaded images to render on the frontend origin
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
