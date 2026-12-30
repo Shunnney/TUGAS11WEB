@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Edit3, Heart, Mail, MailOpen, Plus, Trash2, X } from 'lucide-react';
+import { Heart, Mail, MailOpen, Plus, Trash2, X } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -55,7 +55,6 @@ export default function LettersPage({ call, user, notify, celebrate }) {
   const timersRef = useRef([]);
 
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
 
@@ -85,24 +84,7 @@ export default function LettersPage({ call, user, notify, celebrate }) {
   }, [load]);
 
   function openCreate() {
-    setEditing(null);
     setForm({ ...EMPTY_FORM, authorName: user?.name || '' });
-    setFormOpen(true);
-  }
-
-  function openEdit(letter) {
-    clearTimers();
-    setActiveLetter(null);
-    setStage('idle');
-    setEditing(letter);
-    setForm({
-      prompt: letter.prompt || '',
-      title: letter.title || '',
-      body: letter.body || '',
-      authorName: letter.authorName || '',
-      envelopeTone: letter.envelopeTone || 'blush',
-      unlockDate: letter.unlockDate || '',
-    });
     setFormOpen(true);
   }
 
@@ -169,16 +151,10 @@ export default function LettersPage({ call, user, notify, celebrate }) {
     e.preventDefault();
     setSaving(true);
     try {
-      if (editing) {
-        const updated = await call(`/letters/${editing.id}`, { method: 'PATCH', body: form });
-        setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
-        notify('Letter updated!');
-      } else {
-        const created = await call('/letters', { method: 'POST', body: form });
-        setItems((prev) => [created, ...prev]);
-        celebrate?.('soft');
-        notify('Envelope sealed with a sticker!');
-      }
+      const created = await call('/letters', { method: 'POST', body: form });
+      setItems((prev) => [created, ...prev]);
+      celebrate?.('soft');
+      notify('Envelope sealed with a sticker!');
       setFormOpen(false);
     } catch {
       // handled
@@ -440,12 +416,11 @@ export default function LettersPage({ call, user, notify, celebrate }) {
                 </div>
 
                 <div className="modal-footer">
-                  <Button variant="danger" size="sm" onClick={() => setDeleteTarget(activeLetter)}>
-                    <Trash2 size={15} /> Delete
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={() => openEdit(activeLetter)}>
-                    <Edit3 size={15} /> Edit Letter
-                  </Button>
+                  {activeLetter.userId === user?.id && (
+                    <Button variant="danger" size="sm" onClick={() => setDeleteTarget(activeLetter)}>
+                      <Trash2 size={15} /> Delete
+                    </Button>
+                  )}
                   <Button variant="lemon" size="sm" onClick={handleCloseLetter}>
                     Tuck Back In
                   </Button>
@@ -456,12 +431,12 @@ export default function LettersPage({ call, user, notify, celebrate }) {
         )}
       </AnimatePresence>
 
-      {/* Write / Edit Modal */}
+      {/* Write Modal (letters cannot be edited once sealed) */}
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editing ? 'Edit Letter' : 'Write an Open When Letter'}
-        subtitle="Seal a note inside a colorful envelope for whenever your bestie needs it."
+        title="Write an Open When Letter"
+        subtitle="Seal a note inside a colorful envelope. Once sealed, letters cannot be edited."
       >
         <form className="form-grid" onSubmit={handleSave}>
           <Field label="Envelope prompt" htmlFor="let-prompt">
@@ -523,7 +498,7 @@ export default function LettersPage({ call, user, notify, celebrate }) {
               Cancel
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? 'Sealing...' : editing ? 'Save Changes' : 'Seal Envelope'}
+              {saving ? 'Sealing...' : 'Seal Envelope'}
             </Button>
           </div>
         </form>

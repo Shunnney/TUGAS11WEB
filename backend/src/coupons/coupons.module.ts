@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { User } from '../users/user.entity';
 import { Coupon } from './coupon.entity';
 import { CouponsController } from './coupons.controller';
 import { CouponsService } from './coupons.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Coupon])],
+  imports: [TypeOrmModule.forFeature([Coupon, User])],
   controllers: [CouponsController],
   providers: [CouponsService],
 })

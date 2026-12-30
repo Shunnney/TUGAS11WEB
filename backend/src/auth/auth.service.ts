@@ -21,7 +21,9 @@ export class AuthService {
     if (await this.users.findOneBy({ email })) throw new ConflictException('That email is already registered');
     const passwordHash = await bcrypt.hash(dto.password, 10); // salted + hashed
     const user = await this.users.save(this.users.create({ name: dto.name, email, passwordHash }));
-    await this.coupons.save(STARTER_COUPONS.map((c) => this.coupons.create({ ...c, userId: user.id })));
+    if ((await this.coupons.count()) === 0) {
+      await this.coupons.save(STARTER_COUPONS.map((c) => this.coupons.create({ ...c, userId: user.id })));
+    }
     return { id: user.id, name: user.name, email: user.email };
   }
 

@@ -8,7 +8,7 @@ import { CreateCouponDto, UpdateCouponDto } from './dto';
 export class CouponsController {
   constructor(private svc: CouponsService) {}
 
-  @Get() list(@Req() req: AuthedRequest) { return this.svc.findAll(req.user.sub); }
+  @Get() list() { return this.svc.findAll(); }
 
   @Post() create(@Req() req: AuthedRequest, @Body() dto: CreateCouponDto) { return this.svc.create(req.user.sub, dto); }
 
@@ -18,7 +18,7 @@ export class CouponsController {
   }
 
   @Post(':id/redeem') @HttpCode(200)
-  redeem(@Req() req: AuthedRequest, @Param('id', ParseUUIDPipe) id: string) { return this.svc.redeem(req.user.sub, id); }
+  redeem(@Param('id', ParseUUIDPipe) id: string) { return this.svc.redeem(id); }
 
   @Delete(':id') @HttpCode(204)
   remove(@Req() req: AuthedRequest, @Param('id', ParseUUIDPipe) id: string) { return this.svc.remove(req.user.sub, id); }

@@ -57,15 +57,14 @@ export class DashboardService {
       await Promise.all([
         this.profileSvc.getOrCreate(userId),
         this.memories.find({
-          where: { userId },
           relations: ['photos'],
           order: { memoryDate: 'DESC', createdAt: 'DESC' },
         }),
-        this.memoryPhotos.count({ where: { userId } }),
+        this.memoryPhotos.count(),
         this.wishlist.find({ where: { userId }, order: { completed: 'ASC', createdAt: 'DESC' } }),
         this.countdowns.find({ where: { userId }, order: { isPrimary: 'DESC', targetDate: 'ASC' } }),
         this.calendarEvents.find({ where: { userId }, order: { eventDate: 'ASC', eventTime: 'ASC' } }),
-        this.coupons.count({ where: { userId, redeemed: false } }),
+        this.coupons.count({ where: { redeemed: false } }),
       ]);
 
     const places = new Set<string>();

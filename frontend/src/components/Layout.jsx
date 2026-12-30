@@ -69,7 +69,7 @@ export default function Layout({
             <Sun size={20} strokeWidth={2.4} />
           </span>
           <span className="brand-title" style={{ fontSize: '1.12rem' }}>
-            Bestie Forever
+            Us Homie
           </span>
         </button>
         <Button
@@ -99,12 +99,12 @@ export default function Layout({
       {/* Collapsible Desktop Sidebar + Mobile Slide-Out Drawer */}
       <aside className={`sidebar${drawerOpen ? ' open' : ''}`} aria-label="Main navigation">
         <div className="sidebar-top">
-          <button type="button" className="brand" onClick={() => go('home')} title="Bestie Forever">
+          <button type="button" className="brand" onClick={() => go('home')} title="Us Homie">
             <span className="brand-mark" aria-hidden="true">
               <Sun size={22} strokeWidth={2.4} />
             </span>
             <span className="brand-copy">
-              <span className="brand-title">Bestie Forever</span>
+              <span className="brand-title">Us Homie</span>
               <span className="brand-sub">our little universe</span>
             </span>
           </button>

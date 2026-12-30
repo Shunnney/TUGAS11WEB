@@ -23,7 +23,6 @@ export class MemoriesController {
 
   @Get()
   list(
-    @Req() req: AuthedRequest,
     @Query('category') category?: string,
     @Query('search') search?: string,
     @Query('location') location?: string,
@@ -31,7 +30,7 @@ export class MemoriesController {
     @Query('dateTo') dateTo?: string,
     @Query('tag') tag?: string,
   ) {
-    return this.svc.findAll(req.user.sub, { category, search, location, dateFrom, dateTo, tag });
+    return this.svc.findAll({ category, search, location, dateFrom, dateTo, tag });
   }
 
   @Post()
@@ -51,26 +50,21 @@ export class MemoriesController {
 
   @Patch(':id/photos/:photoId')
   updatePhoto(
-    @Req() req: AuthedRequest,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('photoId', ParseUUIDPipe) photoId: string,
     @Body() dto: UpdatePhotoDto,
   ) {
-    return this.svc.updatePhoto(req.user.sub, id, photoId, dto);
+    return this.svc.updatePhoto(id, photoId, dto);
   }
 
   @Delete(':id/photos/:photoId')
-  removePhoto(
-    @Req() req: AuthedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('photoId', ParseUUIDPipe) photoId: string,
-  ) {
-    return this.svc.removePhoto(req.user.sub, id, photoId);
+  removePhoto(@Param('id', ParseUUIDPipe) id: string, @Param('photoId', ParseUUIDPipe) photoId: string) {
+    return this.svc.removePhoto(id, photoId);
   }
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@Req() req: AuthedRequest, @Param('id', ParseUUIDPipe) id: string) {
-    return this.svc.remove(req.user.sub, id);
+  remove(@Param('id', ParseUUIDPipe) id: string) {
+    return this.svc.remove(id);
   }
 }

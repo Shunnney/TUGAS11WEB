@@ -198,7 +198,7 @@ export default function App() {
               <LettersPage call={call} user={session.user} notify={notify} celebrate={celebrate} />
             )}
             {route.page === 'coupons' && (
-              <CouponsPage call={call} notify={notify} celebrate={celebrate} />
+              <CouponsPage call={call} user={session.user} notify={notify} celebrate={celebrate} />
             )}
             {route.page === 'calendar' && (
               <CalendarCountdownPage

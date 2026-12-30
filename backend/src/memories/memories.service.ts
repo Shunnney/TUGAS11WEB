@@ -60,11 +60,11 @@ export class MemoriesService {
     await this.storage.deleteByUrl(url);
   }
 
-  async findAll(userId: string, filters: MemoryFilters = {}) {
+  // Shared scrapbook: any logged-in account can view & collaborate on all albums
+  async findAll(filters: MemoryFilters = {}) {
     const qb = this.repo
       .createQueryBuilder('m')
       .leftJoinAndSelect('m.photos', 'p')
-      .where('m.userId = :userId', { userId })
       .orderBy('m.memoryDate', 'DESC')
       .addOrderBy('m.createdAt', 'DESC')
       .addOrderBy('p.sortOrder', 'ASC')
@@ -100,8 +100,8 @@ export class MemoriesService {
     return serialized;
   }
 
-  private async owned(userId: string, id: string) {
-    const item = await this.repo.findOne({ where: { id, userId }, relations: ['photos'] });
+  private async findAlbum(id: string) {
+    const item = await this.repo.findOne({ where: { id }, relations: ['photos'] });
     if (!item) throw new NotFoundException('Memory album not found');
     return item;
   }
@@ -156,11 +156,11 @@ export class MemoriesService {
       );
     }
 
-    return this.serialize(await this.owned(userId, memory.id));
+    return this.serialize(await this.findAlbum(memory.id));
   }
 
   async update(userId: string, id: string, dto: UpdateMemoryDto) {
-    const item = await this.owned(userId, id);
+    const item = await this.findAlbum(id);
     const { addPhotos, tags, ...rest } = dto;
 
     if (tags !== undefined) {
@@ -168,17 +168,17 @@ export class MemoriesService {
     }
     Object.assign(item, rest);
     const { photos: _photos, ...albumColumns } = item;
-    await this.repo.update({ id: item.id, userId }, albumColumns);
+    await this.repo.update({ id: item.id }, albumColumns);
 
     if (addPhotos && addPhotos.length > 0) {
       await this.addPhotos(userId, id, { photos: addPhotos });
     }
 
-    return this.serialize(await this.owned(userId, id));
+    return this.serialize(await this.findAlbum(id));
   }
 
   async addPhotos(userId: string, memoryId: string, dto: AddPhotosDto) {
-    const item = await this.owned(userId, memoryId);
+    const item = await this.findAlbum(memoryId);
     const maxOrder = (item.photos ?? []).reduce((m, p) => Math.max(m, p.sortOrder), -1);
 
     const created = dto.photos.map((p, idx) =>
@@ -196,37 +196,37 @@ export class MemoriesService {
     await this.photosRepo.save(created);
 
     if (!item.imageUrl && created[0]?.url) {
-      await this.repo.update({ id: item.id, userId }, { imageUrl: created[0].url });
+      await this.repo.update({ id: item.id }, { imageUrl: created[0].url });
     }
 
-    return this.serialize(await this.owned(userId, memoryId));
+    return this.serialize(await this.findAlbum(memoryId));
   }
 
-  async updatePhoto(userId: string, memoryId: string, photoId: string, dto: UpdatePhotoDto) {
-    const item = await this.owned(userId, memoryId);
-    const target = await this.photosRepo.findOneBy({ id: photoId, memoryId: item.id, userId });
+  async updatePhoto(memoryId: string, photoId: string, dto: UpdatePhotoDto) {
+    const item = await this.findAlbum(memoryId);
+    const target = await this.photosRepo.findOneBy({ id: photoId, memoryId: item.id });
     if (!target) throw new NotFoundException('Photo not found in this album');
 
     Object.assign(target, dto);
     await this.photosRepo.save(target);
-    return this.serialize(await this.owned(userId, memoryId));
+    return this.serialize(await this.findAlbum(memoryId));
   }
 
-  async removePhoto(userId: string, memoryId: string, photoId: string) {
-    const item = await this.owned(userId, memoryId);
-    const target = await this.photosRepo.findOneBy({ id: photoId, memoryId: item.id, userId });
+  async removePhoto(memoryId: string, photoId: string) {
+    const item = await this.findAlbum(memoryId);
+    const target = await this.photosRepo.findOneBy({ id: photoId, memoryId: item.id });
     if (!target) throw new NotFoundException('Photo not found in this album');
 
     const removedUrl = target.url;
     await this.photosRepo.remove(target);
 
     const remaining = await this.photosRepo.find({
-      where: { memoryId: item.id, userId },
+      where: { memoryId: item.id },
       order: { sortOrder: 'ASC', createdAt: 'ASC' },
     });
 
     if (item.imageUrl === removedUrl) {
-      await this.repo.update({ id: item.id, userId }, { imageUrl: remaining[0]?.url ?? '' });
+      await this.repo.update({ id: item.id }, { imageUrl: remaining[0]?.url ?? '' });
     }
 
     const stillReferenced = await this.photosRepo.count({ where: { url: removedUrl } });
@@ -234,11 +234,11 @@ export class MemoriesService {
       await this.safeRemoveUpload(removedUrl);
     }
 
-    return this.serialize(await this.owned(userId, memoryId));
+    return this.serialize(await this.findAlbum(memoryId));
   }
 
-  async remove(userId: string, id: string) {
-    const item = await this.owned(userId, id);
+  async remove(id: string) {
+    const item = await this.findAlbum(id);
     const urls = new Set<string>();
     if (item.imageUrl) urls.add(item.imageUrl);
     for (const p of item.photos ?? []) {

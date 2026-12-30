@@ -53,7 +53,7 @@ export default function AuthScreen({ onLogin }) {
           <div className="brand-mark" style={{ width: 56, height: 56, borderRadius: 16, marginBottom: 14 }} aria-hidden="true">
             <Sun size={28} strokeWidth={2.4} />
           </div>
-          <h1 style={{ fontSize: '2.25rem' }}>Bestie Forever</h1>
+          <h1 style={{ fontSize: '2.25rem' }}>Us Homie</h1>
           <p className="hand" style={{ margin: '4px 0 6px', fontSize: '1.45rem', color: 'var(--orange-red-deep)' }}>
             our little universe
           </p>

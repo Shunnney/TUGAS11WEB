@@ -1969,65 +1969,142 @@ p {
   gap: 22px;
 }
 
+.ticket-wrap {
+  transition: transform 200ms var(--ease-snappy);
+}
+
+.ticket-wrap:hover {
+  transform: rotate(-0.6deg) translateY(-3px);
+}
+
 .ticket-card {
+  --stub-w: 112px;
   position: relative;
   display: flex;
   background: var(--paper);
-  border: var(--border-hard);
-  border-radius: var(--radius-lg);
-  box-shadow: 5px 5px 0px var(--ink);
-  transition: transform 200ms var(--ease-snappy), box-shadow 200ms var(--ease-snappy);
-}
-
-.ticket-card:hover {
-  transform: rotate(-0.8deg) translateY(-4px);
-  box-shadow: 8px 8px 0px var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  -webkit-mask-origin: border-box;
+  mask-origin: border-box;
+  -webkit-mask-image:
+    radial-gradient(circle at calc(var(--stub-w) + 2px) 0, transparent 9.5px, #000 10px),
+    radial-gradient(circle at calc(var(--stub-w) + 2px) 100%, transparent 9.5px, #000 10px);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    radial-gradient(circle at calc(var(--stub-w) + 2px) 0, transparent 9.5px, #000 10px),
+    radial-gradient(circle at calc(var(--stub-w) + 2px) 100%, transparent 9.5px, #000 10px);
+  mask-composite: intersect;
 }
 
 .ticket-stub {
-  width: 104px;
+  width: var(--stub-w);
   flex-shrink: 0;
   background: var(--ticket-color, var(--sky));
-  border-right: 2.5px dashed var(--ink);
-  border-radius: 16px 0 0 16px;
-  display: grid;
-  place-items: center;
-  font-size: 2.3rem;
+  border-radius: 12px 0 0 12px;
+  padding: 16px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   position: relative;
 }
 
-/* Perforation notches */
+/* Dedicated tear line centered on the exact stub/body seam, cleanly between the two notches */
+.ticket-tear {
+  position: absolute;
+  left: var(--stub-w);
+  margin-left: -1px;
+  top: 12px;
+  bottom: 12px;
+  width: 0;
+  border-left: 2px dashed var(--ink);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.ticket-stub-kicker {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+  opacity: 0.85;
+}
+
+.ticket-stub-emoji {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0px var(--ink);
+  display: grid;
+  place-items: center;
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.ticket-stub-serial {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  opacity: 0.8;
+}
+
+/* Crisp 2px ink rim centered identically to the tear line and radial cutouts */
 .ticket-card::before,
 .ticket-card::after {
   content: '';
   position: absolute;
-  left: 104px;
-  width: 22px;
-  height: 22px;
-  margin-left: -11px;
-  background: var(--canvas);
-  border: var(--border-hard);
-  border-radius: 50%;
+  left: var(--stub-w);
+  margin-left: -12px;
+  width: 24px;
+  height: 12px;
+  background: transparent;
+  border: 2px solid var(--ink);
   z-index: 3;
+  pointer-events: none;
 }
 
 .ticket-card::before {
-  top: -12px;
-  border-top-color: transparent;
+  top: -2px;
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
 }
 
 .ticket-card::after {
-  bottom: -12px;
-  border-bottom-color: transparent;
+  bottom: -2px;
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
 }
 
 .ticket-body {
-  padding: 20px 22px 20px 26px;
+  padding: 18px 20px 18px 22px;
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.ticket-header-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1.5px dashed rgba(28, 25, 23, 0.2);
+}
+
+.ticket-brand-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
 }
 
 .redeemed-ink-stamp {
@@ -2499,13 +2576,16 @@ p {
   .home-hero {
     padding: 22px 20px;
   }
-  .ticket-stub {
-    width: 78px;
-    font-size: 1.8rem;
+  .ticket-card {
+    --stub-w: 86px;
   }
-  .ticket-card::before,
-  .ticket-card::after {
-    left: 78px;
+  .ticket-stub {
+    padding: 14px 6px;
+  }
+  .ticket-stub-emoji {
+    width: 44px;
+    height: 44px;
+    font-size: 1.45rem;
   }
   .toast-stack {
     bottom: 78px;

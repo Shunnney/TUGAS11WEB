@@ -32,7 +32,7 @@ const EMPTY_FORM = {
   description: '',
 };
 
-export default function CouponsPage({ call, notify, celebrate }) {
+export default function CouponsPage({ call, user, notify, celebrate }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
@@ -178,17 +178,24 @@ export default function CouponsPage({ call, notify, celebrate }) {
         <div className="coupons-grid">
           {visible.map((c, idx) => (
             <ScrollReveal key={c.id} delay={Math.min(idx * 0.04, 0.2)}>
-              <article
-                className="ticket-card"
-                style={{ '--ticket-color': TICKET_COLORS[idx % TICKET_COLORS.length] }}
-              >
+              <div className="ticket-wrap">
+                <article
+                  className="ticket-card"
+                  style={{ '--ticket-color': TICKET_COLORS[idx % TICKET_COLORS.length] }}
+                >
                 <div className="ticket-stub" aria-hidden="true">
-                  <span style={{ opacity: c.redeemed ? 0.55 : 1 }}>{c.emoji}</span>
+                  <span className="ticket-stub-kicker">Voucher</span>
+                  <span className="ticket-stub-emoji" style={{ opacity: c.redeemed ? 0.55 : 1 }}>
+                    {c.emoji}
+                  </span>
+                  <span className="ticket-stub-serial">NO. {String(idx + 1).padStart(2, '0')}</span>
                 </div>
 
+                <span className="ticket-tear" aria-hidden="true" />
+
                 <div className="ticket-body">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                    <h3 style={{ fontSize: '1.28rem', overflowWrap: 'anywhere' }}>{c.title}</h3>
+                  <div className="ticket-header-meta">
+                    <span className="ticket-brand-tag">Us Homie · Bestie Pass</span>
                     {c.redeemed ? (
                       <motion.span
                         className="redeemed-ink-stamp"
@@ -199,14 +206,22 @@ export default function CouponsPage({ call, notify, celebrate }) {
                         REDEEMED
                       </motion.span>
                     ) : (
-                      <Badge tone="green">Available</Badge>
+                      <Badge tone="green">Valid</Badge>
                     )}
                   </div>
+
+                  <h3 style={{ fontSize: '1.26rem', overflowWrap: 'anywhere' }}>{c.title}</h3>
 
                   {c.description && (
                     <p style={{ margin: 0, fontSize: '0.98rem', color: 'var(--ink-secondary)', fontWeight: 500, overflowWrap: 'anywhere' }}>
                       {c.description}
                     </p>
+                  )}
+
+                  {c.createdByName && (
+                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink-secondary)' }}>
+                      Made by {c.userId === user?.id ? `${c.createdByName} (You)` : c.createdByName}
+                    </div>
                   )}
 
                   {c.redeemed && c.redeemedAt && (
@@ -221,15 +236,20 @@ export default function CouponsPage({ call, notify, celebrate }) {
                         <Check size={16} /> Redeem Coupon
                       </Button>
                     )}
-                    <Button variant="secondary" size="sm" onClick={() => openEdit(c)}>
-                      <Edit3 size={15} /> Edit
-                    </Button>
-                    <Button variant="danger" icon onClick={() => setDeleteTarget(c)} aria-label="Delete coupon">
-                      <Trash2 size={16} />
-                    </Button>
+                    {c.userId === user?.id && (
+                      <>
+                        <Button variant="secondary" size="sm" onClick={() => openEdit(c)}>
+                          <Edit3 size={15} /> Edit
+                        </Button>
+                        <Button variant="danger" icon onClick={() => setDeleteTarget(c)} aria-label="Delete coupon">
+                          <Trash2 size={16} />
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
-              </article>
+                </article>
+              </div>
             </ScrollReveal>
           ))}
         </div>
